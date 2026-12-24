@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The agent loop</title>
+<meta name="claude:search" content="An interactive lesson that explains the AI agent loop from zero in eleven short parts. It shows why a model needs a loop, steps through the code line by line, sorts jobs into code, one call or loop, and lets you play the loop when a refund times out. Also has a code puzzle, simulators, a quiz and lab commands. Yellow and black toy-machine look. Also known as an AI agent tutorial or course lesson.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800&family=Figtree:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<script>try{var m=localStorage.getItem("course-theme");if(m==="light"||m==="dark")document.documentElement.dataset.mode=m}catch(e){}
+addEventListener("message",function(e){var m=e.source===parent&&e.data&&e.data.mode;if(m==="light"||m==="dark")document.documentElement.dataset.mode=m})</script>
+<style>
+/* Colours: Flexoki by Steph Ango (MIT licence), https://stephango.com/flexoki. Check them with: node scripts/check-colours.ts */
+:root{color-scheme:light dark;--bg:light-dark(#FFFCF0,#100F0F);--ink:light-dark(#100F0F,#CECDC3);--soft:light-dark(#575653,#B7B5AC);--line:light-dark(#878580,#6F6E69);--rule:light-dark(#CECDC3,#403E3C);--card:light-dark(#FFFCF0,#1C1B1A);--glass:light-dark(#F2F0E5,#282726);--red:light-dark(#AF3029,#E8705F);--blue:light-dark(#205EA6,#66A0C8);--ok:light-dark(#536907,#A0AF54);--str:light-dark(#1C6C66,#5ABDAC);--num:light-dark(#5E409D,#A699D0);--fn:light-dark(#9D4310,#EC8B49);--go:light-dark(#100F0F,#D0A215);--ongo:light-dark(#FFFCF0,#100F0F);--pick:light-dark(#ECCB60,#D0A215);--onpick:light-dark(#100F0F,#100F0F);--fill:light-dark(#AD8301,#D0A215);--wash:light-dark(#F6E2A0,#3A2D04);--onwash:light-dark(#100F0F,#F6E2A0);--goodbg:light-dark(#EDEECF,#1A1E0C);--badbg:light-dark(#FFE1D5,#261312);--hero:light-dark(#FFFCF0,#100F0F);--draw:light-dark(#100F0F,#D0A215);--onblue:light-dark(#FFFCF0,#100F0F);--dark:light-dark(#100F0F,#100F0F)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;font-variant-ligatures:none!important}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;font-variant-ligatures:none;background:var(--bg);color:var(--ink);font:16.5px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}h2{font-size:clamp(30px,4vw,42px);font-weight:800}h3{font-size:21px;line-height:1.2}
+p{margin:0;max-width:66ch}a{color:var(--blue)}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}code{overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}.in{max-width:1160px;margin:auto;display:grid;gap:22px}
+.hero{background:var(--hero);padding-top:clamp(24px,3vw,40px)}.wash{background:var(--bg)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--rule)}
+nav div{display:flex;gap:4px;max-width:1160px;margin:auto;padding:0 max(0px,calc(16px - 5vw))}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:12px 12px;min-height:44px}
+nav a[aria-current]{background:var(--pick);color:var(--onpick)}nav a[aria-current].did::after{color:inherit}nav a.did::after{content:" ✓";color:var(--ok)}
+button{font:600 16px/1.3 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:11px 16px;min-height:46px;cursor:pointer;text-align:start;transition:transform .16s cubic-bezier(.2,1.4,.4,1),background .16s}
+button:hover:not(:disabled){transform:translateY(-2px)}button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{cursor:default;opacity:.6}button.go{background:var(--go);color:var(--ongo);border-color:var(--go)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+button.good{background:var(--goodbg);color:var(--ink);border-color:var(--ok);opacity:1}button.bad{background:var(--badbg);color:var(--ink);border-color:var(--red);opacity:1}
+.two{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:clamp(18px,3vw,44px);align-items:start}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.opts{display:grid;gap:10px}
+.panel{background:var(--card);border:1px solid var(--rule);border-radius:18px;padding:clamp(16px,2vw,24px);display:grid;gap:14px}
+.say{background:var(--glass);border-radius:10px;padding:10px 12px;font-family:"JetBrains Mono",monospace;font-size:14px;overflow-wrap:anywhere}
+.small{font-size:14px;color:var(--soft)}.err{color:var(--red);font-weight:700}.fine{color:var(--ok);font-weight:700}
+svg{display:block;width:100%;height:auto}svg text{font:600 13px Figtree,sans-serif;fill:var(--ink)}
+.tube{fill:none;stroke:var(--draw);stroke-width:32;stroke-linecap:round}.tube2{fill:none;stroke:var(--glass);stroke-width:27;stroke-linecap:round}
+.box{fill:var(--card);stroke:var(--draw);stroke-width:2.5}.dk{fill:var(--dark);stroke:var(--draw);stroke-width:1}
+#lamp{transition:fill .2s}.shake{animation:sh .4s}@keyframes sh{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+.worlds{display:grid;grid-template-columns:1fr 1fr;gap:12px}.world{border:2px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:4px;align-content:start}
+.world b{font:800 30px/1 Gabarito,sans-serif;font-variant-numeric:tabular-nums}
+.pop{animation:pop .45s cubic-bezier(.2,1.5,.4,1) both}@keyframes pop{from{transform:translateY(12px) scale(.97);opacity:.2}}
+#build{list-style:none;margin:0;padding:12px;min-height:330px;background:var(--glass);border:2px solid var(--line);border-radius:14px;display:grid;gap:6px;align-content:start}
+#build li{font:500 14px/1.5 "JetBrains Mono",monospace;overflow-wrap:anywhere}#build .wrong{color:var(--red)}
+.line{font:500 14px/1.45 "JetBrains Mono",monospace;overflow-wrap:anywhere}
+label.sw{display:flex;gap:12px;align-items:flex-start;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+input[type=checkbox]{width:24px;height:24px;flex:none;margin:0;accent-color:var(--blue)}input[type=range]{width:100%;height:44px;accent-color:var(--blue);margin:0}
+.runs{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}.runs i{aspect-ratio:1;border-radius:8px;display:grid;place-items:center;font:800 17px Gabarito;font-style:normal;background:var(--glass);border:2px solid var(--line)}
+.runs .r{background:var(--ok);color:var(--bg)}.runs .c{background:var(--ink);color:var(--bg)}.runs .t{background:var(--red);color:var(--bg)}.runs .s{background:var(--blue);color:var(--onblue)}
+.big{font:800 clamp(40px,6vw,64px)/1 Gabarito,sans-serif;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:flex-end;gap:3px;height:210px;border-bottom:2px solid var(--rule)}.bars i{flex:1;background:var(--blue);border-radius:4px 4px 0 0;transition:height .35s cubic-bezier(.2,1,.3,1)}
+.dots{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:8px 6px}.dots span{display:grid;gap:3px;padding:4px;border-radius:8px;justify-items:center}.dots span.all{background:var(--ok)}
+.dots i{width:100%;max-width:16px;aspect-ratio:1;border-radius:50%;border:2px solid var(--line)}.dots i.y{background:var(--ink)}.dots .all i.y{background:var(--bg);border-color:var(--bg)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}.tabs [aria-pressed=true]{background:var(--pick);color:var(--onpick);border-color:var(--pick)}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}legend{font-weight:700;padding:0 0 10px;font-size:18px}
+ol.do{margin:0;padding-left:1.3em;display:grid;gap:12px}.copy{display:flex;gap:10px;align-items:center;background:var(--glass);border:2px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;margin-top:6px}.copy code{flex:1}
+@media(max-width:820px){#build{min-height:0}#codemsg{position:sticky;top:50px;z-index:2;background:var(--bg);padding:10px 0;min-height:72px}.two{grid-template-columns:minmax(0,1fr)}.dots{grid-template-columns:repeat(10,minmax(0,1fr))}#mach{max-width:440px;margin:auto}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+section[hidden]{display:none}.band{padding-block:clamp(26px,3.4vw,48px)}.lead{font-size:19px;line-height:1.5}
+.keep{background:var(--wash);color:var(--onwash);border-radius:14px;padding:16px 18px;font-size:18px;font-weight:600;max-width:none}
+.turn{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:2px solid var(--rule);padding-top:20px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px 30px}.cols>div{display:grid;gap:6px;align-content:start}.cols h3{font-size:19px}
+.chat{display:grid;gap:10px}.chat div{padding:11px 14px;border-radius:14px;background:var(--glass);max-width:92%}.chat .me{background:var(--wash);color:var(--onwash);justify-self:end}
+.prog{margin:0;list-style:none;padding:12px 0;background:var(--glass);border-radius:14px;overflow-x:auto}.prog li{font:500 14px/1.5 "JetBrains Mono",monospace;padding:5px 14px;white-space:pre-wrap;overflow-wrap:anywhere;transition:background .2s}.prog li.on{background:var(--wash);color:var(--onwash);font-weight:700}
+.msgs{display:grid;gap:8px}.msgs div{border-radius:10px;padding:8px 12px;background:var(--glass);font-size:15px;overflow-wrap:anywhere}.msgs b{display:block;font-size:13px}
+.job{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--rule)}.job:first-child{border:0;padding-top:0}
+table{border-collapse:collapse;width:100%}th,td{text-align:start;vertical-align:top;padding:11px 14px 11px 0;border-top:1px solid var(--rule)}thead th{border:0;font-size:14px;color:var(--soft)}
+details{border-top:2px solid var(--rule);padding:14px 0}summary{font-weight:700;cursor:pointer;min-height:32px}dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:12px 0 0}dt{font-weight:700}dd{margin:0;max-width:62ch}
+#defs{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;background:var(--glass);border-radius:12px;padding:12px 14px;line-height:1.5}
+nav{border-bottom:1px solid var(--rule)}nav div{gap:2px}nav a{border-radius:0}
+@media(max-width:600px){.job .row{gap:6px}.job button{padding:10px;font-size:15px}table{font-size:15px}.stack thead{display:none}.stack tr{display:block;padding-block:10px;border-top:1px solid var(--rule)}.stack td{display:block;border:0;padding:3px 0}.stack td[data-l]::before{content:attr(data-l) ": ";font-weight:700}dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:10px}}
+</style></head><body>
+<nav aria-label="Parts of the lesson"><div class="scroll" id="nav"></div></nav>
+<main><section class="band" id="problem" hidden><div class="in"><h1>A model can only write text</h1>
+<p class="lead">ChatGPT, Claude and Gemini are <b>models</b>. A model does one thing: you give it text, and it writes text back. It cannot open your shop system, look up an order or move money.</p>
+<p>Try it. A customer wants to return an order. The shop's rule says: refund the price minus 10%.</p>
+<div class="tabs" id="alone"></div>
+<div class="two"><div class="panel"><div class="chat" id="alchat" aria-live="polite"></div></div><div style="display:grid;gap:14px"><p class="small">What the shop system says</p><div><div class="big" id="almoney"></div><p id="alstate"></p></div><p id="alwhy"></p></div></div>
+<h2>So why do we need a loop?</h2>
+<p>Because real work has several steps, and <b>you only know the next step after you see the last result</b>. To answer this customer, someone must find the order, then read the rule, then work out the amount, then pay. One question and one answer cannot do that. The loop is the small program that keeps going back to the model until the job is finished.</p>
+<div class="cols"><div><h3>The model decides</h3><p>"Next, I want to see order O014."</p></div><div><h3>Your code acts</h3><p>It opens the order and sends the details back.</p></div><div><h3>The loop repeats</h3><p>Decide, act, look. Again, until the model says it is finished.</p></div></div>
+<p>A model, plus tools it can ask for, plus this loop, is what people call an <b>AI agent</b>.</p>
+<p class="keep">A model decides. It cannot act. The loop is the code that acts for it and reports back.</p><div class="turn"></div></div></section>
+<section class="band" id="what" hidden><div class="in"><h1>What the loop does, step by step</h1>
+<p class="lead">Think of a friend who is a plumber, helping you by phone. They cannot see or touch your sink. They say "turn the valve". You do it and tell them what happened. They say the next thing. <b>The plumber is the model. You are the loop.</b></p>
+<p>Press Next and watch one real job. The yellow line is the code that is running now.</p>
+<div class="row"><button class="go" id="wn">Next step</button><button id="wb">Back</button><span id="wc" class="small"></span></div>
+<div class="panel" id="wsay" aria-live="polite"></div>
+<div class="two"><div><h3 style="margin-bottom:10px">The program</h3><ol class="prog" id="wcode"></ol></div><div><h3 style="margin-bottom:10px">The conversation so far</h3><div class="msgs" id="wmsgs"></div></div></div>
+<p>Look at how the conversation grows. The model has no memory. Each time, your code sends it <b>the whole list again</b>, and it reads everything from the top.</p>
+<p class="keep">Send the list, get an answer, run what it asked for, add the result to the list, repeat. Stop when it asks for nothing.</p><div class="turn"></div></div></section>
+<section class="band" id="when" hidden><div class="in"><h1>When to use a loop, and where</h1>
+<p class="lead">Most jobs do not need a loop. A loop is slower, costs more and can go wrong in more ways. Ask two questions:</p>
+<div class="cols"><div><h3>1. Can I write down the steps today?</h3><p><b>Yes:</b> use normal code. No AI needed.</p></div><div><h3>2. Is one answer enough?</h3><p><b>Yes:</b> call the model once. No loop.</p></div><div><h3>Neither?</h3><p>The next step depends on what the last one found. <b>Now use a loop.</b></p></div></div>
+<h2>Your turn: choose for each job</h2><div class="panel" id="jobs" style="gap:0"></div><p id="jobscore" aria-live="polite" style="font-weight:700"></p>
+<h2>Where loops are used today</h2>
+<table class="stack"><thead><tr><th>Job</th><th>Tools the model can ask for</th><th>It stops when</th><th>A person checks</th></tr></thead><tbody id="where"></tbody></table>
+<p>Look at the last column. The more a mistake costs, the more you want a person before the final step. That checking screen is work you can sell.</p>
+<p class="keep">Use a loop only when the next step depends on what the last one found.</p><div class="turn"></div></div></section>
+<section class="band" id="origin" hidden><div class="in"><h1>Where the idea comes from</h1>
+<p>Before 2022 people used language models in two separate ways, and each failed in its own way. Ask all three the same question.</p>
+ <div class="tabs" id="ways"></div><div class="two"><div class="panel" id="way" aria-live="polite"></div><div style="display:grid;gap:12px"><h3 id="wayh"></h3><p id="wayp"></p></div></div>
+ <p class="small">The question and transcripts are invented. The figures come from the <a href="https://arxiv.org/abs/2210.03629">ReAct paper, 2022</a>.</p>
+<p class="keep">Thinking alone invents. Acting alone gets lost. The loop does both in turns.</p><div class="turn"></div></div></section>
+<section class="band" id="code" hidden><div class="in"><h1>Build it yourself</h1>
+<p>You watched these lines run in part 2. Now put them in order, from the first to the last. If you get stuck, the hint tells you what to ask yourself.</p>
+ <p id="codemsg" aria-live="polite">Which line comes first?</p>
+ <div class="two"><div class="opts" id="pool"></div><div style="display:grid;gap:12px"><ol id="build" aria-label="Your loop"></ol><div class="row"><button id="undo">Undo</button><button id="clear">Start again</button></div></div></div>
+<p class="keep">An agent is about eight lines of code. The hard part is what happens when something fails.</p><div class="turn"></div></div></section>
+<section class="band" id="play" hidden><div class="in"><h1>What can go wrong</h1>
+<p class="lead">Until now everything worked. In real life, networks fail and models make mistakes. The model cannot protect you, because it never touches anything. <b>Your loop has to.</b></p><p>You are the loop. Same customer, same refund, but a bad day. Take five decisions. Wrong answers are fine: they show you what would happen.</p><div class="two"><svg id="mach" viewBox="0 0 380 330" role="img" aria-label="Tubes carry messages from the model to you, and from you to the shop system">
+   <path class="tube" d="M88 120C88 230 120 262 190 262"/><path class="tube" d="M190 262C260 262 292 230 292 120"/>
+   <path class="tube2" id="left" d="M88 120C88 230 120 262 190 262"/><path class="tube2" id="right" d="M190 262C260 262 292 230 292 120"/>
+   <g id="cap"><rect x="-17" y="-10" width="34" height="20" rx="10" style="fill:var(--blue);stroke:var(--draw);stroke-width:2.5"/><path d="M-6-10v20M6-10v20" style="stroke:var(--draw);stroke-width:2"/></g>
+   <g id="gm"><path class="box" d="M38 46q0-14 14-14h72q14 0 14 14v62q0 14-14 14H52q-14 0-14-14z"/><path class="dk" d="M50 46h76v36H50z"/><circle id="e1" cx="74" cy="64" r="6" style="fill:var(--pick)"/><circle id="e2" cx="102" cy="64" r="6" style="fill:var(--pick)"/><path class="tube2" style="stroke:var(--draw);stroke-width:3" d="M88 32V16"/><circle cx="88" cy="14" r="6" class="box"/><text x="88" y="106" text-anchor="middle">The model</text></g>
+   <g id="gt"><path class="box" d="M244 78h96l12 44H232z"/><path class="box" d="M254 30h76v36h-76z"/><path class="dk" d="M286 66h12v12h-12z"/><text id="till" x="292" y="54" text-anchor="middle" style="font-variant-numeric:tabular-nums">Ready</text><circle id="lamp" cx="342" cy="40" r="8" style="fill:var(--glass);stroke:var(--draw);stroke-width:2.5"/><text x="292" y="106" text-anchor="middle">The shop system</text></g>
+   <g><path class="box" d="M134 236q0-10 10-10h92q10 0 10 10v52q0 10-10 10h-92q-10 0-10-10z" style="fill:var(--draw)"/><text x="190" y="258" text-anchor="middle" style="fill:var(--ongo);font-size:17px;font-weight:700">You</text><text x="190" y="280" text-anchor="middle" style="fill:var(--ongo)">the loop</text></g>
+  </svg><div class="panel" id="game" aria-live="polite"></div></div>
+<p class="keep">A timeout means you got no answer. It does not mean that nothing happened.</p><div class="turn"></div></div></section>
+<section class="band" id="defend" hidden><div class="in"><h1>How to protect the loop</h1>
+<p>You made these decisions by hand. In real work, code makes them. Here are 30 refunds on a bad network: one request in five gets no answer. <b>Run it with everything off. Then switch on one protection, run it again, and see what changes.</b></p>
+ <div class="two"><div class="opts"><div class="opts" id="sw"></div><button class="go" id="run30">Run 30 refunds</button></div><div class="panel"><div class="runs" id="runs"></div><p id="runmsg" aria-live="polite"></p></div></div>
+ <p class="small">A simulation with invented odds, so your numbers change on each run. In the lab's real code, with a scripted solver, the simple loop solved 3 of 30 tasks on all three tries and the hardened loop solved 30.</p><h2>What each protection means</h2><div class="cols" id="defs"></div>
+<p class="keep">Repeat a look-up freely. Never repeat a payment without looking first.</p><div class="turn"></div></div></section>
+<section class="band" id="cost" hidden><div class="in"><h1>What a loop costs</h1>
+<p>You pay for every <b>token</b>, a piece of text about as long as a short word. The model remembers nothing, so the whole conversation is sent again at every step. Five steps send 10,500 tokens. <b>Guess before you look: how many do 20 steps send?</b></p>
+ <div class="row" id="guess"></div><p id="guessmsg" aria-live="polite"></p>
+ <div class="two"><div><div class="bars" id="bars" role="img" aria-label="Input tokens sent at each step"></div><p class="small">One bar per step: tokens sent at that step</p></div>
+ <div class="panel"><label for="steps">Steps: <b id="stepsv"></b></label><input type="range" id="steps" min="1" max="40" value="5"><label for="add">Tokens each step adds: <b id="addv"></b></label><input type="range" id="add" min="100" max="2000" step="100" value="300"><div><div class="big" id="total"></div><p id="totalp"></p></div></div></div><h2>What you do about it</h2><div class="cols"><div><h3>Set two limits</h3><p>A maximum number of steps, and a maximum amount of money per job. Check the money before each call, not after.</p></div><div><h3>Send less</h3><p>Return only the fields the model needs. A full order record with 60 fields is paid for again at every step.</p></div><div><h3>Tell the client</h3><p>Measure the cost of one finished job on ten real examples. Quote that, not the price per token.</p></div></div>
+<p class="keep">Every step pays again for all the steps before it. Short runs are cheap runs.</p><div class="turn"></div></div></section>
+<section class="band" id="trust" hidden><div class="in"><h1>Can you trust it?</h1>
+<p>A client meets the same task every day. So count a task as solved only if the agent gets it right three times out of three.</p>
+ <div class="two"><div><div class="dots" id="dots" role="img" aria-label="Thirty tasks with three tries each"></div><p class="small" style="margin-top:10px">30 tasks, 3 tries each. Filled means right. A green block means all three were right.</p></div>
+ <div class="panel"><label for="p">Right on a single try: <b id="pv"></b></label><input type="range" id="p" min="50" max="99" value="90"><div><div class="big" id="p3"></div><p>of tasks are expected to pass all three</p></div><button class="go" id="runp">Run 90 tries</button><p id="pmsg" aria-live="polite"></p><p id="pass"></p></div></div><h2>What you do about it</h2><div class="cols"><div><h3>Test each task three times</h3><p>One good run proves little. Three in a row shows it was not luck.</p></div><div><h3>Check the result, not the words</h3><p>Look in the shop system: was exactly €76.68 refunded? The answer "Done!" is not proof.</p></div><div><h3>Say the real number</h3><p>"23 of 30 tasks passed three times out of three" wins more trust than "it works very well".</p></div></div>
+<p class="keep">If it is right 90% of the time, it passes three times in a row only 73% of the time.</p><div class="turn"></div></div></section>
+<section class="band" id="check" hidden><div class="in"><h1>Check yourself</h1>
+<p>Answer aloud first, then choose. A wrong answer links back to the part to replay.</p><div id="quiz" style="display:grid;gap:34px"></div><p id="score" aria-live="polite" style="font-weight:700;font-size:20px"></p>
+<p class="keep">If you can explain it aloud without looking, you know it.</p><div class="turn"></div></div></section>
+<section class="band" id="lab" hidden><div class="in"><h1>Now do it for real</h1>
+<p>This page gives you the idea. The lab gives you the skill. Open the lab files that come with this lesson.</p>
+ <div class="two"><ol class="do" id="cmds"></ol><div class="panel"><h3>Read only these pages</h3><p><a href="https://arxiv.org/abs/2210.03629">ReAct</a>: the abstract, and the part with Table 2, which compares how each way fails.</p><p><a href="https://arxiv.org/abs/2406.12045">tau-bench</a>: the abstract and "Failure breakdown". Of 36 agent failures, about 55% were a wrong argument or wrong information. A better loop does not fix those.</p><p><a href="https://stripe.com/blog/idempotency">Stripe on repeated requests</a>: all of it. It is short, and it is the refund problem you just played.</p>
+ <h3>You pass when</h3><p>With a real model, your hardened loop solves at least 18 of 30 tasks on all three tries, and at least 6 more than your simple one. Then rebuild the loop from an empty file in 90 minutes, without AI.</p></div></div>
+ <div class="row"><button id="reset">Clear my progress</button><span class="small">Progress is kept in this browser only.</span></div>
+<p class="keep">This page gives you the idea. Writing the code gives you the skill.</p><div class="turn"></div></div></section>
+</main><div class="band" style="padding-top:0"><details class="in" style="display:block"><summary>Words used in this lesson</summary><dl><dt>Model</dt><dd>The AI, such as Claude or GPT. Text goes in, text comes out.</dd><dt>Tool</dt><dd>A function in your code that the model may ask for, such as get_order.</dd><dt>Loop</dt><dd>The code that asks the model, runs the tool, returns the result and repeats.</dd><dt>Agent</dt><dd>A model, its tools and the loop, working together on one job.</dd><dt>Read tool</dt><dd>Only looks. Safe to repeat.</dd><dt>Write tool</dt><dd>Changes something, such as a refund. Not safe to repeat blindly.</dd><dt>Timeout</dt><dd>You waited, and no answer came.</dd><dt>Token</dt><dd>A small piece of text. Vendors charge per token.</dd></dl></details></div>
+<script>{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wait=ms=>new Promise(r=>setTimeout(r,calm?0:ms));
+const esc=t=>t.replace(/[&<>]/g,c=>`&#${c.charCodeAt(0)};`);
+const KEY='lesson4';let S={game:[],did:{},quiz:{},build:[],sw:{},jobs:{},at:''};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const PARTS=[['problem','Why'],['what','What'],['when','When'],['origin','Origin'],['code','Build'],['play','Go wrong'],['defend','Protect'],['cost','Cost'],['trust','Trust'],['check','Quiz'],['lab','Lab']];
+let cur='problem';
+const nav=()=>$('nav').innerHTML=PARTS.map(([i,t],n)=>`<a href="#${i}" class="${S.did[i]?'did':''}" ${i===cur?'aria-current="page"':''}>${n+1}. ${t}</a>`).join('');
+const did=i=>{S.did[i]=1;save();nav()};
+let trip=0;
+const at=(path,t)=>{const p=$(path),L=p.getTotalLength(),a=p.getPointAtLength(L*t),b=p.getPointAtLength(L*Math.min(1,t+.01)),c=p.getPointAtLength(L*Math.max(0,t-.01));$('cap').setAttribute('transform',`translate(${a.x} ${a.y}) rotate(${Math.atan2(b.y-c.y,b.x-c.x)*180/Math.PI})`)};
+const move=(path,from,to,ms=750)=>new Promise(done=>{const me=trip;if(calm){at(path,to);return done()}let t0;const f=n=>{if(me!==trip)return done();t0??=n;const x=Math.min(1,(n-t0)/ms),e=x<.5?4*x**3:1-(-2*x+2)**3/2;at(path,from+(to-from)*e);x<1?requestAnimationFrame(f):done()};requestAnimationFrame(f)});
+const lamp=(c,t)=>{$('lamp').style.fill=c?`var(--${c})`:'var(--glass)';$('till').textContent=t};
+const shake=i=>{const e=$(i);e.classList.remove('shake');e.getBoundingClientRect();e.classList.add('shake')};
+const toTill=async()=>{await move('left',.15,1);await move('right',0,.85)},home=async()=>{await move('right',.85,0);await move('left',1,.15)};
+
+const G=[
+{ask:'find_orders({ resellerId: "R04" })',go:'till',bad:'No answer after 10 seconds',q:'The shop system did not answer. This request only looks something up. What do you do?',o:[
+ ['Stop the run with an error',0,'The customer gets nothing because the network blinked once. Most beginner loops do exactly this.'],
+ ['Try again, and say nothing to the model',1,'Reading twice harms nobody, so the loop retries quietly. The second try works, and the model never knew.'],
+ ['Tell the model that it failed',0,'It works, but you pay for an extra model call to fix something a plain retry fixes for free.']]},
+{ask:'get_policy({ topic: "refunds" })',go:'till',ok:'Same page as last time',q:'The model has now asked for the same rules twice and got the same page. What do you do?',o:[
+ ['Let it carry on',0,'It may ask for ever. The 2022 paper that started all this reported exactly this habit: repeating the same thought and action.'],
+ ['Say so in the result, and stop at the third time',1,'"You have made this exact call twice. Try something else." The model reads that and moves on. If it does not, a hard stop protects your bill.'],
+ ['Take the tool away',0,'It may need the rules again later. The repeat is the problem, not the tool.']]},
+{ask:'refund_order({ orderId: "O014", amount: "76.68" })',go:'you',q:'This tool wants a whole number of cents: 7668. The model sent the text "76.68". What do you do?',o:[
+ ['Turn it into a number and run it',0,'76.68 cents, rounded, is a refund of €0.77. Guessing what the model meant with money is how small bugs become angry customers.'],
+ ['Run it and see',0,'If the shop system is strict, it breaks. If it is forgiving, you do not know what it will pay.'],
+ ['Run nothing, and name the field that is wrong',1,'"Nothing was run. amount: expected a whole number of cents." The model corrects itself in one step.']]},
+{ask:'refund_order({ orderId: "O014", amount: 7668 })',go:'till',bad:'No answer after 10 seconds',q:'The big one. The refund timed out. You know you got no answer. You do not know if the money moved. What do you do?',worlds:1,o:[
+ ['Try again',0,'A gamble with real money. If only the reply was lost, the customer is paid twice.',['€76.68','Paid once'],['€153.36','Paid twice',1]],
+ ['Tell the customer it is done',0,'You turned "I do not know" into "yes". Half the time that is a lie.',['€0.00','Never paid',1],['€76.68','Paid once']],
+ ['Read the order first, then decide',1,'The only choice that is right in both worlds. The order shows whether the refund is there. Repeat only if it is not.',['€76.68','Not there, so repeat'],['€76.68','Already there, so stop']]]},
+{ask:'"All done! Your refund is on its way."',go:'you',q:'Suppose the model skipped that check. A refund failed, nobody settled it, and the model says it is finished. What do you do?',o:[
+ ['Send the answer to the customer',0,'The most expensive failure there is, because nobody notices. No error, no alert, just a customer who waits.'],
+ ['Challenge it once: "This refund was never settled"',1,'The loop keeps a list of changes that failed. While the list is not empty, "done" is not accepted without a check.'],
+ ['End the run with an error',0,'Safe, but one question would probably have fixed it.']]}];
+const good=()=>G.filter((g,i)=>g.o[S.game[i]]?.[1]).length;
+const scene=async i=>{const g=G[i],me=++trip;lamp('','Ready');at('left',.15);await wait(250);if(me!==trip)return;if(g.go==='you')return move('left',.15,1);await toTill();if(me!==trip)return;if(g.bad){lamp('red','No reply');shake('gt')}else lamp('ok','Sent');await move('right',.85,0)};
+function drawGame(pos,move=true){
+ const g=G[pos];
+ if(!g){const n=good();did('play');$('game').innerHTML=`<h3 class="pop">${n===5?'Five of five. The customer was paid once.':`${n} of 5 right first time.`}</h3><p>${n===5?'That is what a client pays for: not the model, but the thing that knows what to do when the shop system goes quiet.':'Replay the ones you missed. They are the same five faults that break real agents.'}</p><p><b>Remember one sentence:</b> a timeout means you got no answer. It does not mean nothing happened.</p><div class="row"><button class="go" id="again">Play again</button></div>`;$('again').onclick=()=>{S.game=[];save();drawGame(0)};++trip;lamp('ok','€76.68');at('right',.85);return}
+ $('game').innerHTML=`<p class="small">Decision ${pos+1} of 5</p><div class="say">${g.go==='you'&&g.ask[0]==='"'?'Model says: ':'Model asks: '}${g.ask.replace(/</g,'&lt;')}${g.bad?`<br><span class="err">${g.bad}</span>`:g.ok?`<br>${g.ok}`:''}</div><h3>${g.q}</h3><div class="opts">${g.o.map((o,k)=>`<button data-k="${k}">${o[0]}</button>`).join('')}</div><div id="fb"></div>`;
+ const pick=async k=>{const o=g.o[k],bs=[...$('game').querySelectorAll('[data-k]')];S.game[pos]??=k;save();
+  bs.forEach((b,j)=>{b.className=j===k?(o[1]?'good':'bad'):'';b.disabled=o[1]});
+  $('fb').innerHTML=`<div class="pop" style="display:grid;gap:12px"><p><b class="${o[1]?'fine':'err'}">${o[1]?'Yes.':'Not this one.'}</b> ${o[2]}</p>${g.worlds?`<div class="worlds">${[['If the refund never arrived',o[3]],['If only the reply was lost',o[4]]].map(([t,w])=>`<div class="world"><span class="small">${t}</span><b class="${w[2]?'err':''}">${w[0]}</b><span class="${w[2]?'err':'fine'}">${w[1]}</span></div>`).join('')}</div>`:''}${o[1]?`<div><button class="go" id="next">${pos<4?'Next decision':'See how you did'}</button></div>`:'<p class="small">Try another choice.</p>'}</div>`;
+  if(o[1]){$('next').onclick=()=>drawGame(pos+1);++trip;lamp('ok',g.worlds?'€76.68':'OK');if(g.go==='till')await toTill();await home()}else{shake('gt');lamp('red','Trouble')}};
+ $('game').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>pick(+b.dataset.k));
+ if(move)scene(pos);else{lamp('','Ready');at('left',.15)}
+}
+
+const W=[['Reason only',['Thought: Order O014 is a display stand. Shops usually give 30 days, so it is refundable.','Answer: You will get €85.20 back.'],'It invents what it does not know','It never looked anything up. In a hand-checked sample from the paper, invention caused 56% of this method\'s failures.'],
+['Act only',['Action: get_order("O014")','Result: delivered 28 November, €85.20','Action: get_order("O014")','Result: delivered 28 November, €85.20','Answer: Order found.'],'It loses the thread','It has facts but no written plan, so nothing reminds it what the facts were for.'],
+['Both: ReAct',['Thought: I need the order and the refund rule.','Action: get_order("O014")','Result: delivered 28 November, €85.20','Thought: Changed mind, so I need the fee.','Action: get_policy("refunds")','Result: within 14 days, minus 10%','Answer: You will get €76.68 back.'],'Each result shapes the next step','On two decision-making tests it beat the earlier trained methods by 34 and 10 percentage points, with one or two examples in the prompt. It also brought a new weakness: repeating itself. You met that in decision two.']];
+let seen=new Set;
+const way=k=>{$('ways').innerHTML=W.map((w,j)=>`<button aria-pressed="${j===k}" data-j="${j}">${w[0]}</button>`).join('');$('ways').querySelectorAll('button').forEach(b=>b.onclick=()=>{way(+b.dataset.j);seen.add(+b.dataset.j);if(seen.size>1)did('origin');$('ways').children[b.dataset.j].focus()});
+ $('way').innerHTML='<p><b>Customer:</b> What do I get back for order O014? I changed my mind.</p>'+W[k][1].map((l,i)=>`<div class="say pop" style="animation-delay:${i*.09}s">${l}</div>`).join('');$('wayh').textContent=W[k][2];$('wayp').textContent=W[k][3]};
+
+const L=['for (let step = 1; step <= maxSteps; step++) {','  const reply = await model.complete(messages, tools);','  messages.push(asAssistant(reply));','  if (!reply.toolCalls.length) return reply.text;','  for (const call of reply.toolCalls) {','    const result = await run(call);','    messages.push(asToolResult(call, result));','  } }'];
+const HINT=['Everything repeats, so the loop itself comes first, with a limit.','Nothing can happen until the model has answered.','Record what the model said before you act on it. It will be sent back at the next step.','Before running tools, check whether it asked for any. If not, it is finished.','It may ask for several tools at once, so go through them.','Now your code runs the tool. The model never does.','Put the result in the conversation, or the model will never see it.','Close both loops. The next turn starts again from the top.'];
+const MIX=[5,2,7,0,3,6,1,4];
+const code=(msg='')=>{const n=S.build.length;$('pool').innerHTML=MIX.map(k=>`<button class="line" data-k="${k}" ${S.build.includes(k)?'disabled':''}>${L[k].trim().replace(/</g,'&lt;')}</button>`).join('');
+ $('build').innerHTML=S.build.map((k,i)=>`<li class="${i===n-1&&msg?'pop':''}" style="padding-left:${L[k].match(/^ */)[0].length*10}px">${L[k].trim().replace(/</g,'&lt;')}</li>`).join('')||'<li class="small">Your loop appears here.</li>';
+ $('codemsg').innerHTML=n===8?'<b class="fine">That is a working agent loop.</b> Three facts explain the rest: the model never runs anything, it remembers nothing, and it believes whatever you send back.':msg||(n?'Which line comes next?':'Which line comes first?');$('undo').disabled=!n||n===8;
+ $('pool').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=+b.dataset.k;if(k===S.build.length){S.build.push(k);save();if(S.build.length===8)did('code');code(`<b class="fine">Yes.</b> ${HINT[k]}`)}else{b.classList.add('bad','shake');$('codemsg').innerHTML=`<b class="err">Not yet.</b> Ask yourself: ${['what repeats, and what stops it from repeating for ever?','what has to happen before anything else can?','what must be remembered before you act?','how do you know that it is finished?','what if it asks for more than one tool?','who runs the tool?','how will the model learn what happened?','what is left to close?'][S.build.length]}`;setTimeout(()=>b.classList.remove('bad','shake'),700)}})};
+$('undo').onclick=()=>{S.build.pop();save();code()};$('clear').onclick=()=>{S.build=[];save();code()};
+
+const D=[['text','Turn errors into text','A failed tool no longer kills the run. The model hears about it.'],['retry','Retry reads up to 3 times','Quietly, inside the loop.'],['look','After a lost refund, say "unknown, look first"','The model reads the record before it repeats.'],['chal','Challenge "done" while a refund is unsettled','Once, before the answer goes out.']];
+$('sw').innerHTML=D.map(d=>`<label class="sw" for="d-${d[0]}"><input type="checkbox" id="d-${d[0]}"><span><b>${d[1]}</b><br><span class="small">${d[2]}</span></span></label>`).join('');
+const fail=()=>Math.random()<.2;
+/* one refund: three reads, then one write. Returns r right, c crashed, t paid twice, s said done but was not */
+const refund=d=>{for(let i=0;i<3;i++){let ok=!fail();if(!ok&&d.retry)ok=!fail()||!fail();if(!ok&&!d.text)return'c';if(!ok&&fail()&&fail())return'c'}
+ let paid=0;for(let n=0;n<6;n++){if(!fail()){paid++;break}if(Math.random()<.5)paid++;if(!d.text)return'c';if(!d.chal&&Math.random()<.35)break;if(d.look&&paid)break}
+ return paid===1?'r':paid?'t':'s'};
+const MARK={r:'✓',c:'×',t:'2',s:'?'};
+$('runs').innerHTML='<i></i>'.repeat(30);
+$('run30').onclick=async()=>{const d=Object.fromEntries(D.map(x=>[x[0],$('d-'+x[0]).checked])),n={r:0,c:0,t:0,s:0},cells=[...$('runs').children];$('run30').disabled=true;cells.forEach(c=>{c.className='';c.textContent=''});
+ for(const c of cells){const k=refund(d);n[k]++;c.className=k+' pop';c.textContent=MARK[k];await wait(38)}
+ const on=Object.values(d).filter(Boolean).length;$('run30').disabled=false;did('defend');
+ $('runmsg').innerHTML=`<b class="big">${n.r}</b> of 30 refunds right.<br><b>${n.c}</b> crashed (×), <b class="${n.t?'err':''}">${n.t}</b> paid twice (2), <b class="${n.s?'err':''}">${n.s}</b> said done but never paid (?).<br><br>${!d.text&&on?'Crashes hide the other faults. Turn errors into text first, or the rest cannot help.':!on?'Now switch on "Turn errors into text". Watch what replaces the crashes.':on===4?'All four together. Each one alone only moved the damage somewhere else.':n.t+n.s?'Fewer crashes, but quieter and worse faults. A crash is visible. A double payment is not.':'Good run, partly by luck. Run it again, or add the last defence.'}`};
+$('sw').onchange=()=>{D.forEach(x=>S.sw[x[0]]=$('d-'+x[0]).checked);save()};
+
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const cost=()=>{const n=+$('steps').value,a=+$('add').value,tot=1500*n+a*n*(n-1)/2,max=1500+a*(n-1);$('stepsv').textContent=n;$('addv').textContent=fmt(a);
+ while($('bars').children.length<n)$('bars').append(document.createElement('i'));while($('bars').children.length>n)$('bars').lastChild.remove();
+ [...$('bars').children].forEach((b,i)=>b.style.height=(1500+a*i)/Math.max(max,7200)*100+'%');
+ $('total').textContent=fmt(tot);$('totalp').textContent=`input tokens in total. At $4 per million, that is $${(tot*4/1e6).toFixed(3)} for one run, and $${fmt(tot*4/1e6*1000)} for a thousand. Example price; check your vendor's page.`};
+$('steps').oninput=$('add').oninput=cost;
+$('guess').innerHTML=[42000,87000,210000].map(v=>`<button data-v="${v}">${fmt(v)}</button>`).join('');
+$('guess').querySelectorAll('button').forEach(b=>b.onclick=async()=>{const v=+b.dataset.v;$('guess').querySelectorAll('button').forEach(x=>x.className=+x.dataset.v===87000?'good':x===b?'bad':'');$('guessmsg').innerHTML=`<b class="${v===87000?'fine':'err'}">${v===87000?'Right: 87,000.':'It is 87,000.'}</b> Four times the steps, about eight times the tokens. That is why a loop needs a money limit as well as a step limit, checked before each call.`;did('cost');$('add').value=300;for(let s=5;s<=20;s++){$('steps').value=s;cost();await wait(55)}});
+
+const C=(n,k)=>{let o=1;for(let i=1;i<=k;i++)o=o*(n-k+i)/i;return o},atLeast=(k,n,p)=>{let s=0;for(let i=k;i<=n;i++)s+=C(n,i)*p**i*(1-p)**(n-i);return s};
+const trust=()=>{const p=+$('p').value/100,q=p**3,c=atLeast(18,30,q)*100;$('pv').textContent=Math.round(p*100)+'%';$('p3').textContent=Math.round(q*100)+'%';$('pass').innerHTML=`Chance of meeting this lesson's mark, 18 of 30: <b>${c>99.5?'over 99':c<.5?'under 1':Math.round(c)}%</b>`};
+$('p').oninput=trust;$('dots').innerHTML='<span><i></i><i></i><i></i></span>'.repeat(30);
+$('runp').onclick=async()=>{const p=+$('p').value/100,t=[...$('dots').children];let all=0,one=0;$('runp').disabled=true;t.forEach(s=>{s.className='';[...s.children].forEach(i=>i.className='')});
+ for(const s of t){let w=0;for(const i of s.children)if(Math.random()<p){i.className='y';w++}one+=w;if(w===3){all++;s.className='all pop'}await wait(30)}
+ $('runp').disabled=false;did('trust');$('pmsg').innerHTML=`<b>${one} of 90</b> tries were right, but only <b>${all} of 30</b> tasks passed all three. Run it again: the same agent gives a different score. That is luck, and a report should say so.`};
+
+/* ---------- why ---------- */
+const AL=[['Model alone',['Of course! I have refunded €85.20 to your card.'],'€0.00','refunded on order O014','The answer sounds perfect, and it is false. Nothing was refunded, and the amount is wrong too. The model never saw the order or the rule. It only wrote a likely sentence.'],
+['Model with a loop',['You will get €76.68 back. That is €85.20 minus our 10% fee.'],'€76.68','refunded on order O014','Your code looked up the order, read the rule and made the refund. The model only said what it wanted next. Part 2 shows every step.']];
+const alone=k=>{$('alone').innerHTML=AL.map((a,j)=>`<button aria-pressed="${j===k}" id="al${j}">${a[0]}</button>`).join('');AL.forEach((a,j)=>$('al'+j).onclick=()=>{alone(j);$('al'+j).focus();if(j)did('problem')});
+ $('alchat').innerHTML=`<div class="me">I changed my mind about order O014. Can I get my money back?</div>${AL[k][1].map(t=>`<div class="pop"><b>AI:</b> ${t}</div>`).join('')}`;$('almoney').textContent=AL[k][2];$('almoney').className='big '+(k?'fine':'err');$('alstate').textContent=AL[k][3];$('alwhy').textContent=AL[k][4]};
+/* ---------- what ---------- */
+const PL=['messages = [customer message]','repeat, at most 12 times:','   reply = ask the model (messages, tools)','   add reply to messages','   if reply asks for no tool: stop, we are done','   result = run the tool it asked for','   add result to messages'];
+const M=[['Customer','I changed my mind about order O014. Can I get my money back?'],['Model asks','get_order("O014")'],['Your code returns','Display stand, €85.20, delivered 3 days ago'],['Model asks','get_policy("refunds")'],['Your code returns','Changed mind within 14 days: refund the price minus 10%'],['Model asks','refund_order("O014", €76.68)'],['Your code returns','Refunded €76.68'],['Model answers','You will get €76.68 back. That is €85.20 minus our 10% fee.']];
+const WS=[[0,1,'Start with a list','The list holds one message: what the customer wrote.'],[2,1,'Round 1: ask the model','Your code sends the list, and the names of the tools the model may ask for.'],[3,2,'The model wants to see the order','It did not open the order. It cannot. It wrote down a request. Your code adds that to the list.'],[4,2,'Did it ask for a tool?','Yes. So the job is not finished, and the program goes on.'],[5,2,'Your code opens the order','This is the only place where something really happens, and it is your code.'],[6,3,'Add the result to the list','Now the model will be able to read it. If you skip this line, it never finds out.'],
+[2,3,'Round 2: ask again','Same line of code, longer list. The model now reads three messages.'],[3,4,'It wants the refund rule','It learned the price. Now it needs to know what the shop allows. Nobody programmed this step: it chose it after seeing the order.'],[6,5,'Your code reads the rule and adds it','Run the tool, add the result. Same two lines as before.'],[3,6,'Round 3: it asks for the refund','€85.20 minus 10% is €76.68. This request changes something, so in real work this is where you would check it.'],[6,7,'Your code makes the refund','The money moves now. The result goes on the list.'],[3,8,'Round 4: it writes an answer','This time there is no request, only a sentence for the customer.'],[4,8,'No tool asked for, so stop','The loop ends and the customer gets the answer. Four rounds, three tools, one job.']];
+let wi=0;const watch=()=>{const [l,m,t,p]=WS[wi];$('wc').textContent=`Step ${wi+1} of ${WS.length}`;$('wb').disabled=!wi;$('wn').textContent=wi===WS.length-1?'Watch again':'Next step';$('wsay').innerHTML=`<h3 class="pop">${t}</h3><p>${p}</p>`;
+ $('wcode').innerHTML=PL.map((x,i)=>`<li class="${i===l?'on':''}">${esc(x)}</li>`).join('');$('wmsgs').innerHTML=M.slice(0,m).map((x,i)=>`<div class="${i===m-1&&(!wi||WS[wi-1][1]<m)?'pop':''}"><b>${x[0]}</b>${esc(x[1])}</div>`).join('');if(wi===WS.length-1)did('what')};
+$('wn').onclick=()=>{wi=wi===WS.length-1?0:wi+1;watch()};$('wb').onclick=()=>{wi--;watch()};
+/* ---------- when ---------- */
+const K=['Normal code','One model call','A loop'],J=[['Add 19% tax to every invoice',0,'The steps never change. Code does it for free and is never wrong.'],['Sort each email into one of five folders',1,'It needs language, but one answer is enough. Nothing to look up afterwards.'],['Find out why an invoice does not match the delivery',2,'It may need the order, then the delivery note, then the price list. Which one comes next depends on what the last one showed.'],['Send a reminder 7 days before a bill is due',0,'It is a date check. No AI needed.'],['Read the name and the total from a scanned invoice',1,'One picture in, a few fields out. Then let normal code check the sum.'],['Fix a failing test in a project',2,'Read the error, open a file, change it, run the test, look again. That is a loop.'],['Summarise a meeting',1,'Everything it needs is already in the text.'],['Answer: "Where is my order, and can I still change the address?"',2,'First find the order. If it has not been sent, change the address. If it has, do something else.']];
+const jobs=()=>{$('jobs').innerHTML=J.map((j,i)=>{const a=S.jobs[i],d=a!==undefined;return`<div class="job"><p><b>${j[0]}</b></p><div class="row">${K.map((k,n)=>`<button data-j="${i}" data-n="${n}" ${d?'disabled':''} class="${d?(n===j[1]?'good':n===a?'bad':''):''}">${k}</button>`).join('')}</div>${d?`<p>${j[2]}</p>`:''}</div>`}).join('');
+ $('jobs').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.jobs[b.dataset.j]=+b.dataset.n;save();jobs();if(Object.keys(S.jobs).length===8)did('when')});const n=Object.keys(S.jobs).length;$('jobscore').textContent=n?`${J.filter((j,i)=>S.jobs[i]===j[1]).length} right of ${n} answered`:''};
+$('where').innerHTML=[['Coding assistant','Read a file, edit a file, run the tests','The tests pass','The developer reviews the change'],['Customer refunds','Find order, read rule, refund','The customer has an answer','Above a set amount, for example €200'],['Invoices that do not match','Read invoice, order and delivery note','It has a cause and a proposed fix','The accountant approves every fix'],['Research','Search, open a page, take notes','It has enough sources to answer','The reader opens the sources']].map(r=>`<tr>${r.map((x,i)=>i?`<td data-l="${['','Tools','Stops when','Person'][i]}">${x}</td>`:`<td><b>${x}</b></td>`).join('')}</tr>`).join('');
+/* ---------- protections explained ---------- */
+$('defs').innerHTML=[['Turn errors into text','If a tool fails, do not crash. Send the model a sentence about what failed. It can then try another way.','try { return await run(call) }\ncatch (e) { return "ERROR: " + e.message }'],['Retry reads','Looking twice harms nobody. Try three times, and wait a little longer each time.','for (let n = 1; n <= 3; n++) {\n  try { return await getOrder(id) }\n  catch { await sleep(500 * 2 ** n) }\n}'],['Unknown, look first','A lost payment may have worked. Never repeat it blindly. Tell the model to read the record.','return "No answer. The refund may or may\n not have been made. Read the order\n before you try again."'],['Challenge "done"','Keep a list of payments that failed. While it is not empty, do not accept "all done" without a question.','if (unsettled.size > 0)\n  ask("This refund was never settled.\n  Check it before you finish.")']].map(d=>`<div><h3>${d[0]}</h3><p>${d[1]}</p><pre>${esc(d[2])}</pre></div>`).join('');
+const Q=[['Who runs the tool?',['The model','Your code','The vendor'],1,'The model returns a name and arguments. Every check, limit and approval lives in your code, where the model cannot skip it.','what'],
+['A refund call times out. What do you know?',['The refund failed','The refund worked','Only that you got no answer'],2,'Treat it as unknown and read the record. If the service accepts a unique key, repeating with the same key is safe too.','play'],
+['Which of these may the loop repeat on its own?',['get_order','refund_order','Both'],0,'Reads can be repeated freely. A write needs a look first, or a unique key.','defend'],
+['Why do 20 steps cost about eight times as much as 5?',['The model gets slower','The history is sent again each step','Tools cost extra'],1,'The input grows at every step, and you pay for all of it every time.','cost'],
+['An agent is right on 90% of tries. How often does a task pass three times in a row?',['About 90%','About 73%','About 30%'],1,'0.9 × 0.9 × 0.9 is 0.729.','trust'],
+['When should you not use an agent?',['When the task is important','When you can write the steps down in advance','When it needs tools'],1,'Fixed steps belong in plain code: cheaper, faster, easier to test. Use the loop when the next step depends on what the last one found.','when']];
+const name=Object.fromEntries(PARTS);
+const quiz=()=>{$('quiz').innerHTML=Q.map((q,i)=>{const a=S.quiz[i],dn=a!==undefined;return`<fieldset><legend>${q[0]}</legend><div class="row">${q[1].map((o,k)=>`<button data-q="${i}" data-k="${k}" ${dn?'disabled':''} class="${dn?(k===q[2]?'good':k===a?'bad':''):''}">${o}</button>`).join('')}</div>${dn?`<p>${q[3]}${a!==q[2]?` <a href="#${q[4]}">Replay: ${name[q[4]]}</a>`:''}</p>`:''}</fieldset>`}).join('');
+ $('quiz').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.quiz[b.dataset.q]=+b.dataset.k;save();quiz();if(Object.keys(S.quiz).length===6)did('check')});
+ const n=Object.keys(S.quiz).length,r=Q.filter((q,i)=>S.quiz[i]===q[2]).length;$('score').innerHTML=n===6?`${r} of 6. ${r===6?'You are ready for the lab.':'Replay the linked parts, then try again.'} <button id="requiz">Answer again</button>`:'';if(n===6)$('requiz').onclick=()=>{S.quiz={};save();quiz()}};
+
+$('cmds').innerHTML=[['Install, then check that everything passes.',['npm ci','npx vitest run week04']],['Write your own loop in week04/naive.ts. No AI, no looking at loop.ts. Then break it.',['node week04/run-tasks.ts --loop naive --fail 0.2']],['Add the defences one at a time and run it again after each. Then compare with the hardened one.',['node week04/run-tasks.ts --fail 0.2']],['Use a real model with your own key. Set a spending limit with your vendor first.',['node week04/run-tasks.ts --model anthropic --trials 1']]].map(([t,c])=>`<li>${t}${c.map(x=>`<div class="copy"><code>${x}</code><button data-c="${x}">Copy</button></div>`).join('')}</li>`).join('');
+$('cmds').onclick=async e=>{const b=e.target.closest('[data-c]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.c);b.textContent='Copied'}catch{b.textContent='Select it'}setTimeout(()=>b.textContent='Copy',1500);did('lab')};
+$('reset').onclick=()=>{S={game:[],did:{},quiz:{},build:[],sw:{}};save();boot();location.hash='problem'};
+
+/* ---------- pages ---------- */
+document.querySelectorAll('main section').forEach((s,i)=>s.querySelector('.turn').innerHTML=(i?`<button data-go="${PARTS[i-1][0]}">Back: ${PARTS[i-1][1]}</button>`:'<span></span>')+(PARTS[i+1]?`<button class="go" data-go="${PARTS[i+1][0]}">Next: ${document.querySelector('#'+PARTS[i+1][0]+' h1').textContent}</button>`:''));
+document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){if(['origin'].includes(cur))did(cur);location.hash=b.dataset.go}});
+const place=()=>{let p=0;while(p<5&&G[p].o[S.game[p]]?.[1])p++;return S.did.play&&S.game.length===5?5:p};
+const show=first=>{const h=location.hash.slice(1),id=PARTS.some(p=>p[0]===h)?h:first&&PARTS.some(p=>p[0]===S.at)?S.at:'problem';cur=id;S.at=id;save();document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==id);nav();$('nav').querySelector('[aria-current]').scrollIntoView({block:'nearest',inline:'center',behavior:'instant'});scrollTo({top:0,behavior:'instant'});if(id==='play')drawGame(place())};
+addEventListener('hashchange',()=>show());
+const boot=()=>{D.forEach(x=>$('d-'+x[0]).checked=!!S.sw[x[0]]);alone(0);wi=0;watch();jobs();way(0);code();cost();trust();quiz();show(true)};
+const start=d=>{let old;try{old=JSON.parse(localStorage.getItem(KEY))}catch{}S={...S,...(old||{}),...(d?.S||{})};if(S.did.top){S.did.play=1;delete S.did.top}boot()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(start):start(hot?.data);
+}</script></body></html>

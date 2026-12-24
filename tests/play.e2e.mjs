@@ -1,0 +1,195 @@
+/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | misc> */
+import { execSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { labs } from "../content/labs/index.ts";
+
+const require = createRequire(import.meta.url);
+let pw;
+try { pw = require("playwright"); } catch { pw = require(execSync("npm root -g").toString().trim() + "/playwright"); }
+const [dir = "out", what = "1"] = process.argv.slice(2);
+const shots = process.env.SHOTS;
+const type = { html: "text/html", js: "text/javascript", css: "text/css", woff2: "font/woff2" };
+// The same limits as a sandboxed host: own files only, workers from blob, no eval, no outside calls.
+const csp = "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; worker-src 'self' blob:";
+const server = createServer((q, r) => {
+  const f = `${dir}/${q.url.replace("/base/", "").split("?")[0] || "index.html"}`;
+  if (!q.url.startsWith("/base/") || !existsSync(f)) return r.writeHead(404).end();
+  r.writeHead(200, { "content-type": type[f.split(".").pop()] ?? "text/plain", ...(process.env.CSP ? { "content-security-policy": csp } : {}) }).end(readFileSync(f));
+}).listen(0);
+const base = `http://localhost:${server.address().port}/base/`;
+const browser = await pw.chromium.launch();
+const errors = [];
+
+async function open(options = {}) {
+  const page = await (await browser.newContext({ viewport: { width: 1000, height: 800 }, ...options })).newPage();
+  page.setDefaultTimeout(7000);
+  page.on("pageerror", (e) => errors.push(`page: ${e.message}`));
+  page.on("console", (m) => { if (m.type() === "error" && !/fonts\.g|ERR_|favicon/.test(m.text())) errors.push(`console: ${m.text().slice(0, 300)}`); });
+  page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("favicon")) errors.push(`${r.status()} ${r.url()}`); });
+  return page;
+}
+const tooWide = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const partIds = (p) => p.$$eval(".parts a", (a) => a.map((x) => x.getAttribute("href").slice(1)));
+const arrived = (p, id) => p.waitForFunction((x) => document.querySelector(".parts [aria-current]")?.getAttribute("href") === `#${x}`, id);
+
+async function lesson(n) {
+  const p = await open();
+  await p.goto(`${base}#l${n}-why`);
+  await p.waitForSelector("#part");
+  const ids = await partIds(p);
+  let questions = 0, sorts = 0;
+  for (const id of ids) {
+    await arrived(p, id);
+    if (await tooWide(p) > 0) errors.push(`${id} is too wide`);
+    for (const q of await p.$$("[data-q]")) {
+      await (await q.$("button")).click();
+      questions++;
+      if (!(await q.$(".good"))) errors.push(`${id}: no right answer shown`);
+    }
+    for (const s of await p.$$("[data-sort]")) {
+      for (const item of await s.$$(".q")) await (await item.$("button")).click();
+      sorts++;
+    }
+    for (const el of await p.$$("[data-lab]")) await lab(p, el);
+    if (shots) await p.screenshot({ path: `${shots}/d-${id}.png`, fullPage: true });
+    if (id.endsWith("quiz")) console.log("score", await p.innerText("#score"));
+    await p.click(".turn .go");
+  }
+  console.log(`lesson ${n}: ${ids.length} parts, ${questions} questions, ${sorts} sorting games, next is`, await p.evaluate(() => location.hash));
+}
+
+async function lab(p, el) {
+  const id = await el.getAttribute("data-lab");
+  await el.waitForSelector(".cm-content");
+  const write = async (code) => {
+    await (await el.$(".cm-content")).click();
+    await p.keyboard.press("Control+a");
+    await p.evaluate((t) => {
+      const d = new DataTransfer();
+      d.setData("text/plain", t);
+      document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
+    }, code);
+  };
+  const run = async () => {
+    await (await el.$(".go")).click();
+    await p.waitForFunction((l) => document.querySelector(`[data-lab=${l}] .go`).textContent === "Run the tests" && document.querySelector(`[data-lab=${l}] [data-result]`).textContent, id, { timeout: 9000 });
+    return (await el.$("[data-result]")).innerText();
+  };
+  const start = await run();
+  if (/All tests pass/.test(start) || !/tests pass/.test(start)) errors.push(`${id}: odd result for the starting code: ${start.slice(0, 160)}`);
+  if (id === "chances") {
+    await write("export const x = ;");
+    console.log("typo:", (await run()).slice(0, 110));
+    await write("while (true) {}");
+    console.log("endless loop:", (await run()).slice(0, 80));
+  }
+  await write(labs[id].solution);
+  const end = await run();
+  if (!/All tests pass/.test(end)) errors.push(`${id}: the answer failed in the page: ${end.slice(0, 300)}`);
+}
+
+async function playgrounds() {
+  const p = await open();
+  const at = async (id, selector) => { await p.goto(`${base}#${id}`); await p.waitForSelector(selector); };
+  await at("l1-why", "[data-play=next]");
+  for (let i = 0; i < 12 && await p.isEnabled("[data-play=next] .go"); i++) await p.click("[data-play=next] .go");
+  console.log("sentence:", await p.innerText("[data-play=next] .lead"));
+  await at("l1-invent", "[data-play=next]");
+  await p.click("text=client plim is in");
+  console.log("plim:", (await p.innerText("[data-play=next] .bars")).split("\n").slice(0, 2).join(" "));
+  await at("l1-tokens", ".toks");
+  for (const n of ["English", "French", "Japanese", "Reference", "JSON"]) { await p.click(`button:text-is("${n}")`); console.log(n, await p.innerText("[data-play=tokens] > p >> nth=0")); }
+  await at("l1-choice", "#temperature");
+  await p.click("text=client wexa is in");
+  await p.fill("#temperature", "0");
+  await p.click("text=Ask 20 times");
+  console.log("temperature 0:", await p.innerText("[data-play=sampling] p[aria-live]"));
+  await at("l1-cost", "[data-play=costs]");
+  console.log("cost:", await p.innerText("[data-play=costs] .big"));
+  await at("l1-memory", "[data-play=memory]");
+  await p.click("text=Send only the new message");
+  for (let i = 0; i < 3; i++) await p.click("[data-play=memory] .go");
+  console.log("memory:", await p.innerText("[data-play=memory] .msgs >> nth=1"));
+  await at("l2-why", "[data-play=parse]");
+  for (let i = 1; i < 5; i++) await p.click(`text=Give reply ${i} to`);
+  console.log("parse:", await p.$$eval("[data-play=parse] p", (x) => x.map((e) => e.textContent.slice(0, 70))));
+  await at("l2-how", "[data-play=mask]");
+  for (let i = 0; i < 3; i++) await p.click("[data-play=mask] .go");
+  await at("l2-valid", "[data-play=errors]");
+  for (const f of ["number", "date", "totalMinor"]) await p.click(`.fields button:has-text("${f}")`);
+  console.log(await p.innerText("[data-play=errors] > p"));
+  await at("l3-why", "[data-play=before]");
+  await p.click("text=What changed");
+  console.log(await p.innerText("[data-play=before] > p"));
+  await at("l3-luck", "[data-play=luck]");
+  await p.click("text=Test 8 more");
+  console.log("luck:", await p.innerText("[data-play=luck] .big"), await p.innerText("[data-play=luck] p[aria-live]"));
+  await at("l3-project", "[type=checkbox]");
+  await p.click("[type=checkbox] >> nth=0");
+  await p.reload();
+  await p.waitForSelector("[type=checkbox]");
+  console.log("tick kept after reload:", await p.isChecked("[type=checkbox] >> nth=0"));
+  await at("", ".hero");
+  console.log("home:", (await p.innerText(".hero .row")).replace(/\n/g, " | "));
+  await p.goto(`${base}#lesson-4`);
+  console.log("lesson 4:", await p.frameLocator("iframe").locator("h1:visible").first().innerText());
+}
+
+async function theme() {
+  const p = await open({ colorScheme: "light" });
+  const bg = (f) => f.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const expect = async (where, f, want) => { const got = await bg(f); if (got !== want) errors.push(`${where}: background ${got}, expected ${want}`); };
+  const [paper, black] = ["rgb(255, 252, 240)", "rgb(16, 15, 15)"];
+  await p.goto(base);
+  await expect("follows a light device", p, paper);
+  await p.click(".theme");
+  await expect("after the switch", p, black);
+  await p.reload();
+  await expect("after a reload", p, black);
+  await p.goto(`${base}#lesson-4`);
+  await p.frameLocator("iframe").locator("h1:visible").first().waitFor();
+  const inside = p.frames()[1];
+  await expect("lesson 4", inside, black);
+  if (shots) await p.screenshot({ path: `${shots}/l4-dark.png` });
+  await p.click(".theme");
+  await p.waitForTimeout(200);
+  await expect("lesson 4 after the switch", inside, paper);
+  if (shots) await p.screenshot({ path: `${shots}/l4-light.png` });
+  const dark = await open({ colorScheme: "dark" });
+  await dark.goto(base);
+  await expect("follows a dark device", dark, black);
+  await dark.click(".theme");
+  await expect("a dark device switched to light", dark, paper);
+  console.log("light and dark mode: checked");
+}
+
+async function phone(colorScheme) {
+  const p = await open({ viewport: { width: 375, height: 740 }, colorScheme });
+  await p.goto(base);
+  await p.waitForSelector(".lessons");
+  if (await tooWide(p) > 0) errors.push("home is too wide on a phone");
+  if (shots) await p.screenshot({ path: `${shots}/m-${colorScheme}-home.png`, fullPage: true });
+  for (const n of [1, 2, 3]) {
+    await p.goto(`${base}#l${n}-why`);
+    await p.waitForSelector("#part");
+    for (const id of await partIds(p)) {
+      await p.evaluate((h) => { location.hash = h; }, id);
+      await arrived(p, id);
+      if (await p.$("[data-lab]")) await p.waitForSelector(".cm-content");
+      const w = await tooWide(p);
+      if (w > 0) errors.push(`${id} is ${w}px too wide on a phone`);
+      if (shots && colorScheme === "dark") await p.screenshot({ path: `${shots}/m-${id}.png`, fullPage: true });
+    }
+  }
+}
+
+try {
+  if (what === "misc") await Promise.all([playgrounds(), phone("light"), phone("dark"), theme()]);
+  else await lesson(what);
+} catch (e) { errors.push(`stopped: ${e.message.slice(0, 400)}`); }
+console.log("errors", [...new Set(errors)]);
+await browser.close();
+server.close();
+process.exit(errors.length ? 1 : 0);
