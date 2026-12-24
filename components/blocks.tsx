@@ -7,11 +7,13 @@ export type Option = [string, string, true?];
 export type Question = { id: string; q: ReactNode; o: Option[]; part?: string };
 
 /** The same order on every visit, but not the order they were written in. */
-function mixed(id: string, n: number) {
-  let h = 7;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+export function mixed(id: string, n: number) {
+  let h = 2166136261;
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  // mulberry32: ids that differ in one digit must still give different orders, or the right answer lands in the same place
+  const next = () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) >>> 0; };
   const order = Array.from({ length: n }, (_, i) => i);
-  for (let i = n - 1; i > 0; i--) { h = (h * 1103515245 + 12345) >>> 0; const j = (h >>> 8) % (i + 1); [order[i], order[j]] = [order[j]!, order[i]!]; }
+  for (let i = n - 1; i > 0; i--) { const j = next() % (i + 1); [order[i], order[j]] = [order[j]!, order[i]!]; }
   return order;
 }
 

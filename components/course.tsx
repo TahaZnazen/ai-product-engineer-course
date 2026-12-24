@@ -1,13 +1,17 @@
 "use client";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { sections, sectionsLater } from "@/content/agents";
 import { lesson1 } from "@/content/lesson1";
 import { lesson2 } from "@/content/lesson2";
 import { lesson3 } from "@/content/lesson3";
 import { ThemeButton, useMode } from "@/components/theme";
 import { save, useProgress } from "@/lib/progress";
+import type { Part } from "@/content/types";
 
 const lessons = [lesson1, lesson2, lesson3];
 const parts = lessons.flatMap((l) => l.parts.map((p) => ({ ...p, lesson: l })));
+/** The track "Working with agents". It has no lesson number, and its own place for "continue". */
+const track = sections.flatMap((s) => s.parts.map((p) => ({ ...p, section: s })));
 const later = ["5. Context, caching and cost", "6. Retrieval, and when to skip it", "7. Security and human approval", "8. Connecting to client systems", "9. Crash recovery and attack", "10. Going live with approval", "11. Choosing models", "12. Handover"];
 
 const onHash = (f: () => void) => { addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); };
@@ -17,28 +21,40 @@ export function Course() {
   const hash = useHash();
   const progress = useProgress();
   const i = parts.findIndex((p) => p.id === hash);
-  const part = parts[i];
+  const j = track.findIndex((p) => p.id === hash);
+  const step: (typeof track)[number] | undefined = track[j];
+  const part: Part | undefined = i >= 0 ? parts[i] : step;
   const top = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
   useEffect(() => {
-    if (part) save(() => ({ last: part.id }));
+    if (part) save(() => (part === step ? { lastAgents: part.id } : { last: part.id }));
     document.querySelector(".parts [aria-current]")?.scrollIntoView({ inline: "center", block: "nearest" });
     if (first.current) { first.current = false; return; }
     scrollTo(0, 0);
     top.current?.focus({ preventScroll: true });
-  }, [hash, part]);
+  }, [hash, part, step]);
 
   if (hash === "lesson-4") return <>
     <header><div className="bar"><a href="#">All lessons</a><span>Lesson 4: The agent loop</span><ThemeButton /></div></header>
     <LessonFour /></>;
   if (!part) return <Home />;
 
-  const [prev, next] = [parts[i - 1], parts[i + 1]];
   const finish = () => save((p) => ({ done: { ...p.done, [part.id]: true } }));
+  let bar: string, tabs: Part[], prev: Part | undefined, go: { href: string; text: string };
+  if (step) {
+    const next = track[j + 1];
+    [bar, tabs, prev] = [`Agents: ${step.section.title}`, step.section.parts, track[j - 1]];
+    go = !next ? { href: "#", text: "Finish, and see all parts" } : { href: `#${next.id}`, text: next.section === step.section ? `Next: ${next.nav}` : `Next: ${next.section.title}` };
+  } else {
+    const { lesson } = parts[i]!;
+    const next = parts[i + 1];
+    [bar, tabs, prev] = [`Lesson ${lesson.n}: ${lesson.title}`, lesson.parts, parts[i - 1]];
+    go = { href: `#${next ? next.id : "lesson-4"}`, text: !next ? "Next: Lesson 4" : next.lesson === lesson ? `Next: ${next.nav}` : `Next: Lesson ${next.lesson.n}` };
+  }
   return <>
     <header>
-      <div className="bar"><a href="#">All lessons</a><span>Lesson {part.lesson.n}: {part.lesson.title}</span><ThemeButton /></div>
-      <nav className="parts" aria-label="Parts of this lesson">{part.lesson.parts.map((p, n) => <a key={p.id} href={`#${p.id}`} aria-current={p.id === part.id ? "page" : undefined} className={progress.done[p.id] ? "did" : ""}>{n + 1}. {p.nav}</a>)}</nav>
+      <div className="bar"><a href="#">All lessons</a><span>{bar}</span><ThemeButton /></div>
+      <nav className="parts" aria-label="Parts of this lesson">{tabs.map((p, n) => <a key={p.id} href={`#${p.id}`} aria-current={p.id === part.id ? "page" : undefined} className={progress.done[p.id] ? "did" : ""}>{n + 1}. {p.nav}</a>)}</nav>
     </header>
     <main key={part.id} id="part">
       <h1 ref={top} tabIndex={-1} style={{ outline: "none" }}>{part.title}</h1>
@@ -46,7 +62,7 @@ export function Course() {
       {part.keep && <p className="keep">{part.keep}</p>}
       <div className="turn">
         {prev && <a className="button" href={`#${prev.id}`}>Back: {prev.nav}</a>}
-        <a className="button go" href={`#${next ? next.id : "lesson-4"}`} onClick={finish}>{!next ? "Next: Lesson 4" : next.lesson === part.lesson ? `Next: ${next.nav}` : `Next: Lesson ${next.lesson.n}`}</a>
+        <a className="button go" href={go.href} onClick={finish}>{go.text}</a>
       </div>
     </main>
   </>;
@@ -62,7 +78,8 @@ function LessonFour() {
 }
 
 function Home() {
-  const { done, last, passed } = useProgress();
+  const { done, last, lastAgents, passed } = useProgress();
+  const nowAgents = track.find((p) => p.id === lastAgents);
   const now = parts.find((p) => p.id === last) ?? parts[0]!;
   const started = last !== undefined;
   return <>
@@ -71,7 +88,7 @@ function Home() {
       <div className="hero">
         <h1>Build AI that companies can trust</h1>
         <p className="lead">From &quot;how does a model work?&quot; to an assistant that a real company uses. You read a little, play with it, answer questions and write code that runs in the page.</p>
-        <div className="row"><a className="button go" href={`#${now.id}`}>{started ? `Continue: lesson ${now.lesson.n}, ${now.nav}` : "Start lesson 1"}</a>{started && <span>{parts.filter((p) => done[p.id]).length} of {parts.length} parts done, {Object.keys(passed).length} of 9 code exercises passed</span>}</div>
+        <div className="row"><a className="button go" href={`#${now.id}`}>{started ? `Continue: lesson ${now.lesson.n}, ${now.nav}` : "Start lesson 1"}</a>{started && <span>{parts.filter((p) => done[p.id]).length} of {parts.length} parts done, {Object.keys(passed).filter((id) => !id.startsWith("wa-")).length} of 9 code exercises passed</span>}</div>
       </div>
       <ol className="lessons">
         {lessons.map((l) => { const n = l.parts.filter((p) => done[p.id]).length; return (
@@ -79,6 +96,16 @@ function Home() {
         <li><span className="n">4</span><div><h2 style={{ margin: 0 }}>The agent loop</h2><p>What a loop is, when you need one, and how to keep it safe.</p><p className="small">11 parts. It keeps its own progress</p></div><a className="button" href="#lesson-4" aria-label="Open lesson 4: The agent loop">Open</a></li>
       </ol>
       <details><summary>Lessons 5 to 12, not written yet</summary><ul style={{ listStyle: "none", padding: 0 }}>{later.map((t) => <li key={t}>{t}</li>)}</ul></details>
+      <section className="track" aria-labelledby="track">
+        <h2 id="track">Working with agents</h2>
+        <p>How to use Claude, Claude Code and other agents well in daily work. Separate from the lessons: start here at any time.</p>
+        {nowAgents && <div className="row"><a className="button go" href={`#${nowAgents.id}`}>Continue: {nowAgents.nav}</a></div>}
+        <ul className="lessons">
+          {sections.map((s) => { const n = s.parts.filter((p) => done[p.id]).length; return (
+            <li key={s.title}><div><h3>{s.title}</h3><p>{s.about}</p><p className="small">{s.meta}{n > 0 && `. ${n} done`}</p></div><a className="button" href={`#${s.parts[0]!.id}`} aria-label={`Open: ${s.title}`}>Open</a></li>); })}
+        </ul>
+        <details><summary>Three more sections, not written yet</summary><ul style={{ listStyle: "none", padding: 0 }}>{sectionsLater.map((t) => <li key={t}>{t}</li>)}</ul></details>
+      </section>
       <p className="small">Your answers and code stay in this browser. Nothing is sent anywhere. Colours: <a href="https://stephango.com/flexoki">Flexoki</a> by Steph Ango.</p>
     </main>
   </>;

@@ -1,4 +1,4 @@
-/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | misc> */
+/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | misc> */
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -34,9 +34,9 @@ const tooWide = (p) => p.evaluate(() => document.documentElement.scrollWidth - i
 const partIds = (p) => p.$$eval(".parts a", (a) => a.map((x) => x.getAttribute("href").slice(1)));
 const arrived = (p, id) => p.waitForFunction((x) => document.querySelector(".parts [aria-current]")?.getAttribute("href") === `#${x}`, id);
 
-async function lesson(n) {
+async function lesson(first) {
   const p = await open();
-  await p.goto(`${base}#l${n}-why`);
+  await p.goto(`${base}#${first}`);
   await p.waitForSelector("#part");
   const ids = await partIds(p);
   let questions = 0, sorts = 0;
@@ -57,7 +57,52 @@ async function lesson(n) {
     if (id.endsWith("quiz")) console.log("score", await p.innerText("#score"));
     await p.click(".turn .go");
   }
-  console.log(`lesson ${n}: ${ids.length} parts, ${questions} questions, ${sorts} sorting games, next is`, await p.evaluate(() => location.hash));
+  console.log(`${first}: ${ids.length} parts, ${questions} questions, ${sorts} sorting games, next is`, await p.evaluate(() => location.hash));
+}
+
+/** The track "Working with agents": the self-test with fixed answers, its result, then the parts like a lesson. */
+async function agents() {
+  const p = await open();
+  await p.goto(`${base}#wa-result`);
+  await p.click("text=Take the self-test");
+  await arrived(p, "wa-test");
+  for (let i = 0; i < 20; i++) {
+    const buttons = await p.$$("[data-play=selftest] .opts button");
+    if (buttons.length !== 4) errors.push(`situation ${i + 1}: ${buttons.length} answers`);
+    await buttons[i % 5 === 4 ? 3 : i % 3].click();
+    if (await tooWide(p) > 0) errors.push(`situation ${i + 1} is too wide`);
+    if (i < 19) await p.click("text=Next situation");
+  }
+  await p.reload();
+  await p.waitForSelector("text=See your result");
+  await p.click("text=See your result");
+  await arrived(p, "wa-result");
+  const text = await p.locator("[data-play=selfresult] pre").textContent();
+  console.log("result:", text.split("\n").slice(1, 5).join(" | "));
+  const [good, bad, never, left] = text.split("\n")[1].match(/\d+/g).map(Number);
+  if (good + bad + never + left !== 20 || never !== 4 || left !== 0) errors.push(`the result does not add up: ${text.split("\n")[1]}`);
+  if (!(await p.innerText("[data-play=selfresult] .big")).startsWith(`${good} of ${good + bad}`)) errors.push("the large number does not match the text");
+  const listed = await p.locator("[data-play=selfresult] .q").count();
+  if (listed !== bad) errors.push(`${bad} habits cost something, ${listed} are listed`);
+  if (shots) await p.screenshot({ path: `${shots}/d-wa-result-full.png`, fullPage: true });
+  await p.click("text=Clear my answers");
+  await p.waitForSelector("text=There is no result yet");
+  await lesson("wa-start");
+  await lesson("wa-task");
+  await p.goto(`${base}#wa-task`);
+  for (const n of ["What happens", "Where to look", "The finish line", "The limits"]) { console.log("brief:", await p.innerText("[data-play=brief] [aria-live] h3")); await p.click(`[data-play=brief] button:text-is("${n}")`); }
+  await p.waitForSelector("text=Nothing important is left to guess");
+  await p.goto(`${base}#wa-context`);
+  await p.waitForSelector("[data-play=rereading]");
+  const reread = () => p.innerText("[data-play=rereading] [aria-live]").then((t) => t.replace(/\n+/g, " "));
+  console.log("rereading:", await reread());
+  await p.click("text=Lunch break after the second task");
+  console.log("after lunch:", await reread());
+  await p.goto(base);
+  const [hero, track] = [await p.innerText(".hero .row"), await p.innerText(".track .row")];
+  console.log("home:", hero, "|", track);
+  if (!/Start lesson 1/.test(hero)) errors.push("the track changed the place of the lessons");
+  if (!/Continue: Context/.test(track)) errors.push("the track does not remember its place");
 }
 
 async function lab(p, el) {
@@ -171,8 +216,8 @@ async function phone(colorScheme) {
   await p.waitForSelector(".lessons");
   if (await tooWide(p) > 0) errors.push("home is too wide on a phone");
   if (shots) await p.screenshot({ path: `${shots}/m-${colorScheme}-home.png`, fullPage: true });
-  for (const n of [1, 2, 3]) {
-    await p.goto(`${base}#l${n}-why`);
+  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task"]) {
+    await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {
       await p.evaluate((h) => { location.hash = h; }, id);
@@ -187,7 +232,8 @@ async function phone(colorScheme) {
 
 try {
   if (what === "misc") await Promise.all([playgrounds(), phone("light"), phone("dark"), theme()]);
-  else await lesson(what);
+  else if (what === "agents") await agents();
+  else await lesson(`l${what}-why`);
 } catch (e) { errors.push(`stopped: ${e.message.slice(0, 400)}`); }
 console.log("errors", [...new Set(errors)]);
 await browser.close();
