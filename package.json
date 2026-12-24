@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "runner": "esbuild lib/runner/worker.ts --bundle --minify --format=iife --target=es2022 --outfile=public/runner.js",
+    "runner": "esbuild lib/runner/worker.ts --bundle --minify --format=iife --target=es2022 --outfile=public/runner.js && npm run pg",
+    "pg": "node scripts/pg.ts",
     "dev": "npm run runner && next dev",
     "build": "npm run runner && next build",
     "test": "vitest run",
@@ -14,9 +15,11 @@
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
+    "@electric-sql/pglite": "^0.6.4",
     "@lezer/highlight": "^1.2.5",
     "codemirror": "^6.0.2",
     "gpt-tokenizer": "^4.1.2",

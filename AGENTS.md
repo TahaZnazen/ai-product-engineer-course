@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -38,6 +38,16 @@ Separate from the lessons, without a number. Five sections: self-test, general, 
 - Every id starts with `wa`, exercises with `wa-`. The home page uses this to keep the count of the lessons apart. The track keeps its place in `lastAgents`, the lessons in `last`.
 - A new section: add it to `sections`, point the situations in `content/habits.ts` to it, and add its first part to `trackSections` and `phone()` in `tests/play.e2e.mjs`.
 - Facts about Claude Code and other tools carry a date. Check them again when you edit the part.
+
+## The track "Databases"
+
+Three sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`. Ids start with `db-`. By the owner's wish it has no quiz yet; quizzes and recommendations come later.
+
+- A real Postgres (PGlite) runs in the page. `npm run pg` copies it to `public/pg`, which is generated and not in git. `lib/pg/engine.ts` is used by the page and by the tests.
+- `seed.ts`: the practice shop, the same data every time. **If you change it, all numbers of pages in the text change.** `playgrounds.ts`: every example in the text, with the numbers that the text mentions. `labs.ts`: the SQL exercises. `tests/sql.test.ts` runs all of it.
+- Never write a number of pages in the text that is not measured there. PGlite has one connection, so scenes with two people are recorded with a real server (`Sessions`).
+- A host needs `wasm-unsafe-eval` in its security policy, if it has one.
+- Tracks are listed in `tracks` in `components/course.tsx`. The next ones are named in `planned` there.
 
 ## Things that will surprise you
 

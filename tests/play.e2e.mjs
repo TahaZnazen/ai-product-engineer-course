@@ -1,8 +1,10 @@
-/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | misc> */
+/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | misc> */
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { sqlLabs } from "../content/db/labs.ts";
+import { playgrounds as sqlExamples } from "../content/db/playgrounds.ts";
 import { labs } from "../content/labs/index.ts";
 
 const require = createRequire(import.meta.url);
@@ -10,9 +12,9 @@ let pw;
 try { pw = require("playwright"); } catch { pw = require(execSync("npm root -g").toString().trim() + "/playwright"); }
 const [dir = "out", what = "1"] = process.argv.slice(2);
 const shots = process.env.SHOTS;
-const type = { html: "text/html", js: "text/javascript", css: "text/css", woff2: "font/woff2" };
+const type = { html: "text/html", js: "text/javascript", css: "text/css", woff2: "font/woff2", wasm: "application/wasm" };
 // The same limits as a sandboxed host: own files only, workers from blob, no eval, no outside calls.
-const csp = "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; worker-src 'self' blob:";
+const csp = "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; worker-src 'self' blob:";
 const server = createServer((q, r) => {
   const f = `${dir}/${q.url.replace("/base/", "").split("?")[0] || "index.html"}`;
   if (!q.url.startsWith("/base/") || !existsSync(f)) return r.writeHead(404).end();
@@ -52,7 +54,9 @@ async function lesson(first) {
       for (const item of await s.$$(".q")) await (await item.$("button")).click();
       sorts++;
     }
+    for (const el of await p.$$("[data-sql]")) await sql(p, el);
     for (const el of await p.$$("[data-lab]")) await lab(p, el);
+    for (const el of await p.$$("[data-play]:has(.sessions)")) for (let n = 0; await el.$("button.go:not([disabled])") && n < 9; n++) await (await el.$("button.go")).click();
     if (shots) await p.screenshot({ path: `${shots}/d-${id}.png`, fullPage: true });
     if (id.endsWith("quiz")) console.log("score", await p.innerText("#score"));
     await p.click(".turn .go");
@@ -107,6 +111,9 @@ async function agents() {
 
 /** The other sections of the track: played like a lesson, then their widgets. */
 const trackSections = {
+  db1: () => lesson("db-why"),
+  db2: () => lesson("db-pages"),
+  db3: () => lesson("db-slow"),
   async claude() {
     await lesson("wa-where");
     const p = await open();
@@ -150,6 +157,25 @@ const trackSections = {
   },
 };
 
+/** Runs every example of a playground. Only those that must fail may show an error. */
+async function sql(p, el) {
+  const id = await el.getAttribute("data-sql");
+  await el.waitForSelector(".cm-content");
+  const { examples } = sqlExamples[id];
+  // The first example runs twice: a second run must give the same result.
+  for (const e of [examples[0], ...examples]) {
+    if (examples.length > 1) await (await el.$(`.row button:text-is("${e.name}")`)).click();
+    await (await el.$("button.go")).click();
+    await p.waitForFunction((i) => { const box = document.querySelector(`[data-sql=${i}]`); return box.querySelector("button.go").textContent === "Run" && box.querySelector("[data-out]").textContent; }, id, { timeout: 40000 });
+    const error = await el.$("[data-out] .bad");
+    const text = error ? await error.innerText() : "";
+    if (e.fails ? !text.includes(e.fails) : text) errors.push(`${id}, ${e.name}: ${text || "no error"}`);
+    const pages = await el.$$eval("[data-out] .pages", (x) => x.map((b) => +b.textContent.replace(/\D/g, "")));
+    if (e.pages && String(e.pages) !== String(pages)) errors.push(`${id}, ${e.name}: ${pages} pages, the text says ${e.pages}`);
+    if (await tooWide(p) > 0) errors.push(`${id}, ${e.name}: too wide`);
+  }
+}
+
 async function lab(p, el) {
   const id = await el.getAttribute("data-lab");
   await el.waitForSelector(".cm-content");
@@ -164,18 +190,18 @@ async function lab(p, el) {
   };
   const run = async () => {
     await (await el.$(".go")).click();
-    await p.waitForFunction((l) => document.querySelector(`[data-lab=${l}] .go`).textContent === "Run the tests" && document.querySelector(`[data-lab=${l}] [data-result]`).textContent, id, { timeout: 9000 });
+    await p.waitForFunction((l) => document.querySelector(`[data-lab=${l}] .go`).textContent === "Run the tests" && document.querySelector(`[data-lab=${l}] [data-result]`).textContent, id, { timeout: 40000 });
     return (await el.$("[data-result]")).innerText();
   };
   const start = await run();
-  if (/All tests pass/.test(start) || !/tests pass/.test(start)) errors.push(`${id}: odd result for the starting code: ${start.slice(0, 160)}`);
+  if (/All tests pass/.test(start) || !/tests pass|The database says/.test(start)) errors.push(`${id}: odd result for the starting code: ${start.slice(0, 160)}`);
   if (id === "chances") {
     await write("export const x = ;");
     console.log("typo:", (await run()).slice(0, 110));
     await write("while (true) {}");
     console.log("endless loop:", (await run()).slice(0, 80));
   }
-  await write(labs[id].solution);
+  await write((labs[id] ?? sqlLabs[id]).solution);
   const end = await run();
   if (!/All tests pass/.test(end)) errors.push(`${id}: the answer failed in the page: ${end.slice(0, 300)}`);
 }
@@ -261,7 +287,7 @@ async function phone(colorScheme) {
   await p.waitForSelector(".lessons");
   if (await tooWide(p) > 0) errors.push("home is too wide on a phone");
   if (shots) await p.screenshot({ path: `${shots}/m-${colorScheme}-home.png`, fullPage: true });
-  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-pages", "db-slow"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {

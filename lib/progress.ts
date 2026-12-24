@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 
 /** Everything you did, kept in this browser only. */
-export type Progress = { done: Record<string, true>; picks: Record<string, number>; code: Record<string, string>; passed: Record<string, true>; last?: string; lastAgents?: string };
+export type Progress = { done: Record<string, true>; picks: Record<string, number>; code: Record<string, string>; passed: Record<string, true>; last?: string; lastAgents?: string; lastDatabases?: string };
 const KEY = "course-v1";
 const empty: Progress = { done: {}, picks: {}, code: {}, passed: {} };
 let state: Progress | undefined;

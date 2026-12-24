@@ -1,8 +1,9 @@
 import { agents } from "./agents.ts";
+import { databases } from "./databases.ts";
 import { lesson1 } from "./lesson1.ts";
 import { lesson2 } from "./lesson2.ts";
 import { lesson3 } from "./lesson3.ts";
 
 export type Test = { name: string; run: (yours: any) => void | Promise<void> };
 export type Lab = { title: string; start: string; solution: string; hints: string[]; tests: Test[] };
-export const labs: Record<string, Lab> = { ...lesson1, ...lesson2, ...lesson3, ...agents };
+export const labs: Record<string, Lab> = { ...lesson1, ...lesson2, ...lesson3, ...agents, ...databases };
