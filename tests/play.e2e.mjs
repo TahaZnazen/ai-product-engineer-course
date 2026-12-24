@@ -1,8 +1,9 @@
-/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | misc> */
+/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | db4 | misc> */
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { designs } from "../content/db/designs.ts";
 import { sqlLabs } from "../content/db/labs.ts";
 import { playgrounds as sqlExamples } from "../content/db/playgrounds.ts";
 import { labs } from "../content/labs/index.ts";
@@ -54,6 +55,7 @@ async function lesson(first) {
       for (const item of await s.$$(".q")) await (await item.$("button")).click();
       sorts++;
     }
+    for (const el of await p.$$("[data-design]")) await designer(p, el);
     for (const el of await p.$$("[data-sql]")) await sql(p, el);
     for (const el of await p.$$("[data-lab]")) await lab(p, el);
     for (const el of await p.$$("[data-play]:has(.sessions)")) for (let n = 0; await el.$("button.go:not([disabled])") && n < 9; n++) await (await el.$("button.go")).click();
@@ -138,7 +140,7 @@ async function front() {
   await home();
   await says(".total", `1 of ${total} parts`);
   await says(".hero .row", "Continue: ");
-  await says(".courses li:nth-child(3)", "1 of 25 parts, 0 of 13 exercises");
+  await says(".courses li:nth-child(3)", "1 of 37 parts, 0 of 15 exercises");
   await says(".courses li:nth-child(1)", "Start");
   // Lesson 4 counts its own parts.
   await p.goto(`${base}#lesson-4`);
@@ -169,6 +171,33 @@ const trackSections = {
   db1: () => lesson("db-why"),
   db2: () => lesson("db-pages"),
   db3: () => lesson("db-slow"),
+  async db4() {
+    await lesson("db-ask");
+    const p = await open();
+    const at = async (id, widget) => { await p.goto(`${base}#${id}`); await p.waitForSelector(`[data-play=${widget}]`); };
+    const says = async (widget, want) => { const got = (await p.innerText(`[data-play=${widget}]`)).replace(/\s+/g, " "); if (!got.includes(want)) errors.push(`${widget}: "${got}", expected "${want}"`); };
+    const press = (widget, ...names) => names.reduce((x, n) => x.then(() => p.click(`[data-play=${widget}] button:text-is("${n}")`)), Promise.resolve());
+    await at("db-ask", "load");
+    await says("load", "255 requests in a second");
+    await at("db-cached", "cache");
+    const [view, change, wait] = ["A customer opens the page", "The shop changes the price", "30 seconds pass"];
+    await press("cache", view, change, view);
+    await says("cache", "2 views, 1 questions to the database, 1 old prices");
+    await press("cache", wait, wait, view);
+    await says("cache", "3 views, 2 questions to the database, 1 old prices");
+    await press("cache", "Delete the copy after a change", view, change, view);
+    await says("cache", "2 views, 2 questions to the database, 0 old prices");
+    await at("db-fresh", "lag");
+    await p.fill("#lag", "0");
+    if (await p.locator("[data-play=lag] .bad").count()) errors.push("lag: something hurts without a delay");
+    await p.fill("#lag", "3000");
+    if (await p.locator("[data-play=lag] .bad").count() !== 3) errors.push("lag: three screens should hurt");
+    await at("db-sync", "crash");
+    await press("crash", "Crash in the middle");
+    await says("crash", "missing");
+    await press("crash", "Outbox");
+    await says("crash", "found a moment later");
+  },
   async claude() {
     await lesson("wa-where");
     const p = await open();
@@ -211,6 +240,22 @@ const trackSections = {
     await p.waitForSelector("text=0 of 28 terms");
   },
 };
+
+/** Tries every choice of a design. The good ones come last, so at the end nothing may break. */
+async function designer(p, el) {
+  const { decisions } = designs[await el.getAttribute("data-design")];
+  const boxes = await el.$$(".q");
+  for (const grade of ["breaks", "price", "works"]) {
+    for (const [i, d] of decisions.entries()) for (const [text, , then] of d.o.filter((x) => x[1] === grade)) {
+      for (const b of await boxes[i].$$("button")) if ((await b.innerText()).startsWith(text)) { await b.click(); break; }
+      if (!(await boxes[i].innerText()).includes(then)) errors.push(`design: "${text}" does not say what happens`);
+    }
+    if (await tooWide(p) > 0) errors.push("a design is too wide");
+  }
+  const end = await (await el.$("[data-verdict]")).innerText();
+  if (!end.startsWith("Your design holds.")) errors.push(`design: ${end}`);
+  await p.waitForSelector("text=One good design");
+}
 
 /** Runs every example of a playground. Only those that must fail may show an error. */
 async function sql(p, el) {
@@ -347,7 +392,7 @@ async function phone(colorScheme) {
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-pages", "db-slow"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-pages", "db-slow", "db-ask"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {

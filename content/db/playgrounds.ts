@@ -1,5 +1,5 @@
 /** The SQL that readers can run in the text. tests/sql.test.ts runs all of it, so the numbers in the text stay true: `pages` is what each EXPLAIN reads, `shows` is text in the answer. */
-export type Try = { name: string; sql: string; keep?: boolean; fails?: string; pages?: number[]; shows?: string[] };
+export type Try = { name: string; sql: string; keep?: boolean; fails?: string; pages?: number[]; shows?: string[]; /** The last answer has no rows. */ none?: boolean };
 const X = "explain (analyze, buffers)\n";
 
 export const playgrounds: Record<string, { setup?: string; examples: Try[] }> = {
@@ -100,5 +100,34 @@ create role app; grant select, insert on notes to app;`, examples: [
     { name: "The app as company 1", sql: "begin;\nset local role app;\nset local app.tenant = '1';\nselect * from notes; -- no WHERE, and still only its own rows\ncommit;", shows: ["3 1 note 3"] },
     { name: "Write for somebody else", sql: "begin;\nset local role app;\nset local app.tenant = '1';\ninsert into notes values (100, 2, 'for company 2');\ncommit;", fails: "violates row-level security policy" },
     { name: "The owner sees all", sql: "rollback;\nselect tenant_id, count(*) from notes group by tenant_id order by 1;", shows: ["2 3"] },
+  ] },
+  keys: { setup: `create table items (pk text, sk text, data jsonb not null, primary key (pk, sk));
+insert into items select 'CUSTOMER#' || customer_id, 'ORDER#' || to_char(created_at, 'YYYY-MM-DD') || '#' || id, jsonb_build_object('status', status, 'total', total_cents) from orders;
+vacuum analyze items;`, examples: [
+    { name: "The question it was built for", sql: `-- The 5 newest orders of customer 42\n${X}select * from items\nwhere pk = 'CUSTOMER#42'\norder by sk desc\nlimit 5;`, pages: [8] },
+    { name: "A new question", sql: `-- All open orders. The key does not help.\n${X}select * from items\nwhere data ->> 'status' = 'open';`, pages: [1429], shows: ["Seq Scan"] },
+    { name: "What is inside", sql: "select * from items where pk = 'CUSTOMER#42' order by sk desc limit 5;" },
+  ] },
+  outbox: { setup: `create table outbox (id bigint generated always as identity primary key, topic text not null, data jsonb not null, sent_at timestamptz);
+create table search_seen (message_id bigint primary key);
+insert into outbox (topic, data) values ('product', '{"id": 1, "name": "Lamp"}'), ('product', '{"id": 2, "name": "Chair"}');`, examples: [
+    { name: "Both, or neither", sql: "begin;\nupdate products set price_cents = 3900 where id = 7;\ninsert into outbox (topic, data) values ('product', '{\"id\": 7, \"price\": 3900}');\ncommit;\nselect id, topic, data, sent_at from outbox order by id;", shows: ["3 product"] },
+    { name: "The worker", sql: "begin;\nselect id, data from outbox\nwhere sent_at is null\norder by id\nlimit 10\nfor update skip locked;\n-- here the worker sends them to the search engine\nupdate outbox set sent_at = now() where id in (1, 2);\ncommit;\nselect count(*) as still_open from outbox where sent_at is null;", shows: ["0"] },
+    { name: "The same message twice", sql: "-- The receiver remembers what it has done.\ninsert into search_seen values (1) on conflict do nothing returning message_id;\ninsert into search_seen values (1) on conflict do nothing returning message_id; -- no row: nothing to do" },
+  ] },
+  rights: { setup: `create table pieces (id int primary key, company_id int not null, body text not null, v real[] not null);
+insert into pieces values
+(1, 2, 'Beta: 30 days of holiday each year', '{0.98,0.10,0.05}'), (2, 2, 'Beta: holiday must be asked for by email', '{0.95,0.20,0.10}'), (3, 2, 'Beta: no holiday in December', '{0.93,0.05,0.20}'),
+(4, 1, 'Acme: 25 days of holiday each year', '{0.90,0.30,0.10}'), (5, 1, 'Acme: unused holiday ends in March', '{0.85,0.35,0.15}'), (6, 1, 'Acme: hotels up to 120 euros a night', '{0.20,0.60,0.90}'), (7, 1, 'Acme: laptops are replaced after 4 years', '{0.05,0.90,0.10}');
+create function distance(a real[], b real[]) returns real language sql immutable as $$ select (1 - sum(x * y) / (sqrt(sum(x * x)) * sqrt(sum(y * y))))::real from unnest(a, b) as t(x, y) $$;`, examples: [
+    { name: "Nothing is filtered", sql: "-- A person of company 1 asks: how many days of holiday do I have?\nselect id, company_id, body, round(distance(v, '{1,0.1,0.05}')::numeric, 3) as distance\nfrom pieces\norder by distance(v, '{1,0.1,0.05}')\nlimit 3;", shows: ["1 2 Beta: 30 days"] },
+    { name: "Filter afterwards", sql: "select id, company_id, body from (\n  select * from pieces\n  order by distance(v, '{1,0.1,0.05}')\n  limit 3\n) best\nwhere company_id = 1; -- too late", none: true },
+    { name: "Filter in the search", sql: "select id, company_id, body, round(distance(v, '{1,0.1,0.05}')::numeric, 3) as distance\nfrom pieces\nwhere company_id = 1\norder by distance(v, '{1,0.1,0.05}')\nlimit 3;", shows: ["4 1 Acme: 25 days", "5 1 Acme"] },
+  ] },
+  nights: { setup: `create table nights (room_id int, night date, booking_id int not null, primary key (room_id, night));
+insert into nights select 12, d::date, 1 from generate_series('2026-08-10'::date, '2026-08-12', '1 day') d;`, examples: [
+    { name: "Who has room 12?", sql: "select * from nights order by night;", shows: ["12"] },
+    { name: "Somebody else, from the 12th", sql: "-- Booking 2 wants the nights 12, 13 and 14\ninsert into nights\nselect 12, d::date, 2 from generate_series('2026-08-12'::date, '2026-08-14', '1 day') d;", fails: "duplicate key value violates unique constraint" },
+    { name: "One day later", sql: "insert into nights\nselect 12, d::date, 2 from generate_series('2026-08-13'::date, '2026-08-14', '1 day') d;\nselect booking_id, min(night) as first_night, count(*) as nights from nights group by 1 order by 1;" },
   ] },
 };
