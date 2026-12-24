@@ -103,10 +103,65 @@ async function agents() {
   await p.click("text=Lunch break after the second task");
   console.log("after lunch:", await reread());
   await p.goto(base);
-  const [hero, track] = [await p.innerText(".hero .row"), await p.innerText(".track .row")];
-  console.log("home:", hero, "|", track);
-  if (!/Start lesson 1/.test(hero)) errors.push("the track changed the place of the lessons");
-  if (!/Continue: Context/.test(track)) errors.push("the track does not remember its place");
+  await p.waitForSelector(".courses");
+  const hero = await p.innerText(".hero .row");
+  console.log("home:", hero);
+  if (!/Continue: Context/.test(hero)) errors.push("the front page does not continue where you stopped");
+}
+
+/** The front page and the course pages: counts, "continue", and the way there and back. */
+async function front() {
+  const p = await open();
+  const says = async (selector, want) => { const got = (await p.innerText(selector)).replace(/\s+/g, " "); if (!got.includes(want)) errors.push(`front page, ${selector}: "${got}", expected "${want}"`); };
+  const home = async () => { await p.click("header a:text-is('Home')"); await p.waitForSelector(".courses"); };
+  await p.goto(base);
+  await says(".hero", "Start with lesson 1");
+  const total = +(await p.innerText(".total")).match(/of (\d+)/)[1];
+  await says(".total", `0 of ${total} parts`);
+  let listed = 0;
+  for (const page of ["lessons", "agents", "databases"]) {
+    await p.click(`.courses h3 a[href="#${page}"]`);
+    await p.waitForSelector(".section");
+    const links = await p.$$eval(".section li a", (a) => a.map((x) => x.getAttribute("href")));
+    listed += links.length + (page === "lessons" ? 10 : 0); // lesson 4 is one link with 11 parts
+    if (await tooWide(p) > 0) errors.push(`${page} is too wide`);
+    await home();
+  }
+  if (listed !== total) errors.push(`the course pages list ${listed} parts, the front page says ${total}`);
+  await p.click(".courses li:nth-child(3) >> text=Start");
+  await arrived(p, "db-why");
+  await p.click(".turn .go");
+  await arrived(p, "db-tables");
+  await p.click("header a:text-is('Databases')");
+  await says(".section li:nth-child(1)", "Done");
+  await says(".section li:nth-child(2)", "You are here");
+  await home();
+  await says(".total", `1 of ${total} parts`);
+  await says(".hero .row", "Continue: ");
+  await says(".courses li:nth-child(3)", "1 of 25 parts, 0 of 13 exercises");
+  await says(".courses li:nth-child(1)", "Start");
+  // Lesson 4 counts its own parts.
+  await p.goto(`${base}#lesson-4`);
+  await p.frameLocator("iframe").locator("h1:visible").first().waitFor();
+  await p.frameLocator("iframe").locator("#al1").click();
+  await home();
+  await says(".total", `2 of ${total} parts`);
+  await says(".hero .row", "Lesson 4: The agent loop");
+  await p.reload();
+  await says(".total", `2 of ${total} parts`);
+  // Someone who used the app before this page existed has no "recent".
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem("course-v1")); delete s.recent; delete s.last; localStorage.setItem("course-v1", JSON.stringify(s)); });
+  await p.reload();
+  await says(".hero .row", "Databases");
+  // A finished course does not offer "continue".
+  const ids = await p.evaluate(() => { location.hash = "databases"; return new Promise((r) => setTimeout(() => r([...document.querySelectorAll(".section li a")].map((a) => a.hash.slice(1))), 300)); });
+  await p.evaluate((x) => { const s = JSON.parse(localStorage.getItem("course-v1")); s.done = Object.fromEntries(x.map((i) => [i, true])); localStorage.setItem("course-v1", JSON.stringify(s)); }, ids);
+  await p.reload();
+  await says("main", "You finished this course");
+  await home();
+  await says(".courses li:nth-child(3)", "Read again");
+  await says(".hero .row", "AI lessons");
+  console.log(`front page: ${total} parts, checked`);
 }
 
 /** The other sections of the track: played like a lesson, then their widgets. */
@@ -284,9 +339,14 @@ async function theme() {
 async function phone(colorScheme) {
   const p = await open({ viewport: { width: 375, height: 740 }, colorScheme });
   await p.goto(base);
-  await p.waitForSelector(".lessons");
+  await p.waitForSelector(".courses");
   if (await tooWide(p) > 0) errors.push("home is too wide on a phone");
   if (shots) await p.screenshot({ path: `${shots}/m-${colorScheme}-home.png`, fullPage: true });
+  for (const page of ["lessons", "agents", "databases"]) {
+    await p.goto(`${base}#${page}`);
+    await p.waitForSelector(".section");
+    if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
+  }
   for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-pages", "db-slow"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
@@ -302,7 +362,7 @@ async function phone(colorScheme) {
 }
 
 try {
-  if (what === "misc") await Promise.all([playgrounds(), phone("light"), phone("dark"), theme()]);
+  if (what === "misc") await Promise.all([front(), playgrounds(), phone("light"), phone("dark"), theme()]);
   else if (what === "agents") await agents();
   else if (what in trackSections) await trackSections[what]();
   else await lesson(`l${what}-why`);

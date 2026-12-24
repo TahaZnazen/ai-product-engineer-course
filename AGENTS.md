@@ -27,15 +27,22 @@ Nothing finds a new lesson by itself. Change all of these:
 
 1. `content/lessonN.tsx` and `content/labs/lessonN.ts`
 2. `content/labs/index.ts`: add the exercises to `labs`
-3. `components/course.tsx`: the `lessons` list, the `later` list ("not written yet"), and the texts that contain a fixed number: "of 9 code exercises", "3 code exercises", "Next: Lesson 4"
+3. `components/course.tsx`: the `lessons` list, the `later` list ("not written yet"), and the text "3 code exercises"
 4. `tests/play.e2e.mjs`: the list `[1, 2, 3]` in `phone()`, and a line in `playgrounds()` for each new widget
+
+## The front page
+
+`components/course.tsx`: progress first, then one row for each course in `courses`. Every course has its own page (`#lessons`, `#agents`, `#databases`) with all its parts. Counts of parts and exercises are calculated, never typed.
+
+- A new course: a `Track` object, a `last…` field in `lib/progress.ts` and `content/types.ts`, an entry in `courses`, and its page in `front()` and `phone()` in `tests/play.e2e.mjs`.
+- `recent` in the progress is the last open part of any course. Lesson 4 is one entry, and its 11 parts are counted from its own storage (`lesson4`).
 
 ## The track "Working with agents"
 
 Separate from the lessons, without a number. Five sections: self-test, general, Claude Code, senior level, interview.
 
 - `content/agents.tsx`: the list `sections`, and the parts of the first two. `content/agents-claude.tsx`, `agents-senior.tsx` and `agents-interview.tsx`: the others. `content/habits.ts`: the self-test. `content/terms.ts`: the interview terms. `content/labs/agents.ts`: the exercises. `components/agents.tsx`: its widgets.
-- Every id starts with `wa`, exercises with `wa-`. The home page uses this to keep the count of the lessons apart. The track keeps its place in `lastAgents`, the lessons in `last`.
+- Every id starts with `wa`, exercises with `wa-`. The front page uses this to count the exercises of each course. The track keeps its place in `lastAgents`, the lessons in `last`.
 - A new section: add it to `sections`, point the situations in `content/habits.ts` to it, and add its first part to `trackSections` and `phone()` in `tests/play.e2e.mjs`.
 - Facts about Claude Code and other tools carry a date. Check them again when you edit the part.
 
@@ -47,7 +54,7 @@ Three sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`. I
 - `seed.ts`: the practice shop, the same data every time. **If you change it, all numbers of pages in the text change.** `playgrounds.ts`: every example in the text, with the numbers that the text mentions. `labs.ts`: the SQL exercises. `tests/sql.test.ts` runs all of it.
 - Never write a number of pages in the text that is not measured there. PGlite has one connection, so scenes with two people are recorded with a real server (`Sessions`).
 - A host needs `wasm-unsafe-eval` in its security policy, if it has one.
-- Tracks are listed in `tracks` in `components/course.tsx`. The next ones are named in `planned` there.
+- Courses are listed in `courses` in `components/course.tsx`. The next ones are named in `planned` there.
 
 ## Things that will surprise you
 

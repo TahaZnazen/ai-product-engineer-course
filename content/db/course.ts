@@ -4,7 +4,7 @@ import { inside } from "./inside";
 import { production } from "./production";
 
 export const databases: Track = {
-  name: "Databases", short: "Databases", last: "lastDatabases", ids: "db-",
+  name: "Databases", short: "Databases", page: "databases", last: "lastDatabases", ids: "db-",
   about: "From zero again, and then deep: how a database works, what costs resources, and what is good or bad. With a real Postgres in the page.",
   sections: [
     { title: "A fresh start", about: "Tables, rules, reading, joins, groups, writing and designing tables.", meta: `${basics.length} parts, 5 exercises`, parts: basics },

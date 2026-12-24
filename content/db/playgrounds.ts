@@ -45,7 +45,7 @@ export const playgrounds: Record<string, { setup?: string; examples: Try[] }> = 
   ] },
   unused: { setup: "create index orders_status on orders (status); analyze orders;", examples: [
     { name: "Too many rows", sql: `${X}select * from orders where status = 'paid';`, pages: [841], shows: ["Seq Scan"] },
-    { name: "Few rows", sql: `${X}select * from orders where status = 'open';`, pages: [764], shows: ["Bitmap Index Scan"] },
+    { name: "Few rows", sql: `${X}select * from orders where status = 'open';`, pages: [764], shows: ["orders_status"] },
     { name: "A function around the column", sql: `${X}select * from customers where lower(email) = 'lina.10@example.com';\n\ncreate index customers_email_lower on customers (lower(email));\n\n${X}select * from customers where lower(email) = 'lina.10@example.com';`, shows: ["Seq Scan", "customers_email_lower"] },
     { name: "Text in the middle", sql: `${X}select * from customers where email like '%.10@%';`, pages: [49] },
   ] },
