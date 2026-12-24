@@ -8,7 +8,8 @@
     "dev": "npm run runner && next dev",
     "build": "npm run runner && next build",
     "test": "vitest run",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "verify": "npm run check && npm test && node scripts/check-snippets.ts && node scripts/check-colours.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
