@@ -1,10 +1,12 @@
 import { Aloud, Check, Code, Quiz, Sort, Story, Table, Todo, type Question } from "@/components/blocks";
 import { Brief, Rereading, SelfResult, SelfTest } from "@/components/agents";
 import { Lab } from "@/components/lab";
-import type { Part } from "./types";
+import { claude } from "./agents-claude";
+import { interview } from "./agents-interview";
+import { senior } from "./agents-senior";
+import type { Part, Section } from "./types";
 
-/** The track "Working with agents". Separate from the numbered lessons: every id here starts with "wa". */
-export type Section = { title: string; about: string; meta: string; parts: Part[] };
+/** The track "Working with agents". Separate from the numbered lessons: every id here starts with "wa". Sections 3 to 5 have their own files. */
 
 const test: Part[] = [
   { id: "wa-start", nav: "Why test", title: "Two years of habits, and no measurement", keep: "Feeling faster is not a measurement. Look at what you really did last time.", body: <>
@@ -14,9 +16,9 @@ const test: Part[] = [
     <p>Daily use has the same weakness. When an agent saves you an hour, you notice. When you spend forty minutes on corrections that one more sentence would have prevented, it feels like work. So habits stay, good ones and expensive ones.</p>
     <h2>What the test does</h2>
     <p>You will see 20 situations, about ten minutes in total. For each one, choose what you did <b>the last time</b>, not what you think is right. In many of them you will recognise the good answer. That is exactly why you have to be honest.</p>
-    <p>At the end you see which habits cost you time, money, quality or safety, and which parts to read. Areas that this track does not cover yet are in the test too. Your answers there show what should be written next.</p>
+    <p>At the end you see which habits cost you time, money, quality or safety, and which parts to read.</p>
     <p className="small">The test was written for this course. Its judgements come from the sources in the last part. Where no source exists, they are opinion. Nobody has validated it as a measuring instrument, so read it as a list of things to look at, not as a grade.</p>
-    <Check id="wac.start" q="What can you safely conclude from the study?" o={[["Developers can misjudge the effect of AI on their own work.", "They were wrong about the direction, even after they had done the tasks.", true], ["AI tools make experienced developers slower.", "They did there and then. Other tools, people and projects can give another result."], ["Surveys about AI are useless.", "A survey shows what people believe. To learn how long something takes, you need a clock."]]} />
+    <Check id="wac.start" q="What can you safely conclude from the study?" o={[["Developers can misjudge the effect of AI on their own work.", "They were wrong about the direction, even after they had done the tasks.", true], ["AI tools make experienced developers slower, also in other companies.", "They did there and then. Other tools, people and projects can give another result."], ["Surveys about AI are useless.", "A survey shows what people believe. To learn how long something takes, you need a clock."]]} />
   </> },
   { id: "wa-test", nav: "Self-test", title: "What did you do last time?", body: <>
     <p className="lead">Choose the answer that is closest to your last real case. You can change an answer at any time. The explanations come at the end.</p>
@@ -30,7 +32,7 @@ const quiz: Question[] = [
   { id: "waq.1", part: "wa-task", q: "A colleague's first message to the agent is: \"Make the dashboard faster.\" What is the most useful thing to add?", o: [
     ["Which page is slow, how slow it is now, and what would be fast enough.", "The agent gets a place to start and a number that tells it when to stop.", true],
     ["That it should think hard and be thorough.", "It may work longer, but it still does not know which page you mean."],
-    ["The list of the optimisations that you would try first.", "You may be right. But without a measurement, nobody can see whether they helped."]] },
+    ["The list of the optimisations that you would try first, in the order of their effect.", "You may be right. But without a measurement, nobody can see whether they helped."]] },
   { id: "waq.2", part: "wa-context", q: "The agent needs one function from a file with 3,000 lines. What do you prefer?", o: [
     ["It searches for the function and reads that part.", "It gets what the task needs. The rest stays on disk, one command away.", true],
     ["You paste the file, so that it has everything.", "The other 2,900 lines are sent again at each later step."],
@@ -38,7 +40,7 @@ const quiz: Question[] = [
   { id: "waq.3", part: "wa-context", q: "Your tool supports a million tokens of context. A colleague says: \"So we never need a new conversation.\" What do you answer?", o: [
     ["It fits, but old material still costs money and can distract the model.", "The limit tells you what is possible. It does not tell you what works best.", true],
     ["Right. This was only a problem of small models.", "Tests on models with large windows also found losses as the text got longer."],
-    ["Wrong. Nobody should use more than a tenth of it.", "There is no such number. Some tasks really need a lot of text."]] },
+    ["Wrong. The rule is that nobody should use more than a tenth of the window that a model has.", "There is no such number. Some tasks really need a lot of text."]] },
   { id: "waq.4", part: "wa-check", q: "The agent ran the tests, all green. Then it \"cleaned up a little\" and reported that it was done. What is missing?", o: [
     ["A new test run after the cleaning.", "The green result belongs to code that no longer exists.", true],
     ["Nothing. The tests were green.", "They were, before the last change."],
@@ -46,14 +48,14 @@ const quiz: Question[] = [
   { id: "waq.5", part: "wa-check", q: "The task was: make this test pass. It passes now, because the agent changed the expected value in the test. What was wrong with the task?", o: [
     ["It gave a check, and did not say that the check must stay as it is.", "Name what may not change. And look at changes in tests before you look at the code.", true],
     ["Nothing. The agent cheated.", "It did what the sentence said. The next agent will read the same sentence."],
-    ["Agents should not see the tests.", "Then they lose the best check they have."]] },
+    ["Agents should not see the tests, because then they write code only for them.", "Then they lose the best check they have."]] },
   { id: "waq.6", part: "wa-review", q: "You ask a new conversation to find problems in a change. It returns 14 findings. What do you do?", o: [
     ["Sort them. Repair those that break the requirements, and leave the rest.", "A reviewer that is asked for problems will find some. Not all of them matter.", true],
     ["Repair all 14, to be safe.", "You get extra layers and tests for cases that cannot happen."],
     ["Ignore the list, because so many findings cannot be right.", "One of them may be the bug that your customer would have found."]] },
   { id: "waq.7", part: "wa-fresh", q: "The agent went in a wrong direction ten minutes ago. Everything before that was good. What is the best move?", o: [
     ["Go back to the message before the mistake, and write it better.", "You keep the good part, and the wrong attempt leaves the conversation.", true],
-    ["Explain what was wrong and let it repair the result.", "Possible for a small slip. Here, the wrong direction stays in view."],
+    ["Explain what was wrong and why, and let it repair the result step by step.", "Possible for a small slip. Here, the wrong direction stays in view."],
     ["Delete everything and begin again from zero.", "You also throw away the part that was good."]] },
   { id: "waq.8", part: "wa-fresh", q: "You stop in the middle of a long task and continue on Monday. What do you do on Friday?", o: [
     ["Let the agent write the state, the decisions and the next step into a file.", "On Monday, any agent and any colleague can continue from there.", true],
@@ -143,11 +145,11 @@ the line, and an input that shows the problem. Leave out style.
 If you find nothing, say so.`}</Code>
     <p>Two lines in this message matter most. <b>&quot;An input that shows the problem&quot;</b> forces a finding to be concrete, so that you can test it. And <b>&quot;if you find nothing, say so&quot;</b> gives it a way out. A reviewer that must find something will find something.</p>
     <h2>And another company&apos;s model?</h2>
-    <p>It sounds reasonable: a different model may make different mistakes. No measurement for coding agents was checked for this part, so treat it as an idea to test on your own changes. The new conversation and the clear requirements come first.</p>
+    <p>It sounds reasonable: a different model may make different mistakes. But a study from 2025 compared over 350 models. On one public test, when two models were both wrong, they gave the <b>same wrong answer 60% of the time</b>. The better models shared many errors even when different companies had made them. So a second company can help, but it is not an independent witness. The new conversation and the clear requirements come first.</p>
     <h2>What is left for you</h2>
     <p>A second agent reads tirelessly, but it does not know your customers. Your own attention belongs in these places. This list is a judgement, not a measurement:</p>
     <ul><li>Everything that cannot be undone: deleted data, migrations, messages to customers, money.</li><li>Who may see what.</li><li>Changes in tests, settings and dependencies.</li><li>The question that no reviewer asks: should this exist?</li></ul>
-    <Check id="wac.review" q={"The reviewer agent says: \"No problems found.\" The change touches payments. What now?"} o={[["You read the payment part yourself, and try the refund case.", "\"None found\" is not \"none there\". Where a mistake is expensive, you look.", true], ["You accept it. Two agents agree.", "Two copies of one model can miss the same thing."], ["You ask three more reviewers.", "It costs three times more, and you still have not looked at the part that can hurt you."]]} />
+    <Check id="wac.review" q={"The reviewer agent says: \"No problems found.\" The change touches payments. What now?"} o={[["You read the payment part yourself, and try the refund case.", "\"None found\" is not \"none there\". Where a mistake is expensive, you look.", true], ["You accept it. Two agents agree.", "Two copies of one model can miss the same thing."], ["You ask three more reviewers, and accept the change if none of them finds anything.", "It costs three times more, and you still have not looked at the part that can hurt you."]]} />
   </> },
 
   { id: "wa-fresh", nav: "Start fresh", title: "Continue, go back or start again?", keep: "A new task gets a new conversation. After two failed corrections, start again with a better first message.", body: <>
@@ -209,7 +211,7 @@ what we tried that did not work, and the next step. Mark everything you are not 
     <p>For the fourth row there is independent evidence. A study from 2026 tested instruction files for coding agents. In general, the files did <b>not raise the share of solved tasks</b>, and they raised the cost by more than 20% on average. The agents did follow the instructions. But general descriptions of the project did not help them. The authors conclude that these files are useful for rules that differ from the usual practice.</p>
     <h2>How to clean up</h2>
     <ol><li>Open your instructions, saved prompts and notes. Ask about each line: <b>what goes wrong without it?</b></li><li>If you do not know, remove it, and work for a week.</li><li>If a mistake comes back, put the line back and write the reason next to it.</li></ol>
-    <Check id="wac.old" q={"A line in your instructions says: \"Never use the old date helper.\" Nobody remembers why. What do you do?"} o={[["Look in the code. If the old helper still exists, keep the line and add the reason.", "The code can still mislead an agent, so the line does work. With a reason, the next person can decide.", true], ["Delete it. Current models know better.", "They know programming. They do not know which of your two helpers is the wrong one."], ["Keep it, and leave every line that somebody once wrote.", "This is how a file grows to 400 lines that nobody dares to touch."]]} />
+    <Check id="wac.old" q={"A line in your instructions says: \"Never use the old date helper.\" Nobody remembers why. What do you do?"} o={[["See if the old helper still exists. If so, keep the line and add why.", "The code can still mislead an agent, so the line does work. With a reason, the next person can decide.", true], ["Delete it. Current models know better.", "They know programming. They do not know which of your two helpers is the wrong one."], ["Keep it, as every line in the file. Somebody once had a good reason to write it.", "This is how a file grows to 400 lines that nobody dares to touch."]]} />
   </> },
 
   { id: "wa-job", nav: "On the job", title: "The same habits in your tool", keep: "Learn the habit first, then find the button. The buttons change every month.", body: <>
@@ -234,7 +236,7 @@ what we tried that did not work, and the next step. Mark everything you are not 
       <>Which file with instructions does it read? A common name is <code>AGENTS.md</code>. Claude Code reads it too, if there is no <code>CLAUDE.md</code>.</>,
       <>How do I give it a check that it has to run before it stops?</>,
       <>How do I start a separate agent that does not see this conversation?</>]} />
-    <Check id="wac.job" q="You used the rewind command after a bad change. The code is back, but a generated file still has the wrong content. Why?" o={[["The file was written by a shell command, and rewind does not follow those.", "It returns files that the agent changed with its own editing tools. For everything else, you have git.", true], ["Rewind only returns the conversation.", "It can return both. You choose in the menu."], ["The file was too large for it.", "The reason is who changed the file, not its size."]]} />
+    <Check id="wac.job" q="You used the rewind command after a bad change. The code is back, but a generated file still has the wrong content. Why?" o={[["The file was written by a shell command, and rewind does not follow those.", "It returns files that the agent changed with its own editing tools. For everything else, you have git.", true], ["Rewind only returns the conversation. For files you always need git, whoever changed them.", "It can return both. You choose in the menu."], ["The file was too large for it.", "The reason is who changed the file, not its size."]]} />
   </> },
 
   { id: "wa-quiz", nav: "Quiz", title: "Quiz: working with any agent", body: <>
@@ -263,7 +265,7 @@ what we tried that did not work, and the next step. Mark everything you are not 
       <li><a href="https://arxiv.org/abs/2505.06120">LLMs get lost in multi-turn conversation, 2025</a></li>
       <li><a href="https://arxiv.org/abs/2307.03172">Lost in the middle, 2023</a> and <a href="https://arxiv.org/abs/2502.05167">NoLiMa: long-context evaluation beyond literal matching, 2025</a></li>
       <li><a href="https://arxiv.org/abs/2310.13548">Towards understanding sycophancy in language models, 2023</a> and <a href="https://arxiv.org/abs/2310.01798">Large language models cannot self-correct reasoning yet, 2023</a></li>
-      <li><a href="https://arxiv.org/abs/2602.11988">Evaluating AGENTS.md, 2026</a></li>
+      <li><a href="https://arxiv.org/abs/2602.11988">Evaluating AGENTS.md, 2026</a> and <a href="https://arxiv.org/abs/2506.07962">Correlated errors in large language models, 2025</a></li>
       <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic: Effective context engineering for AI agents, 2025</a></li>
       <li><a href="https://code.claude.com/docs/en/best-practices">Claude Code: best practices</a>. If you read only one, read this. Also <a href="https://code.claude.com/docs/en/context-window">context window</a>, <a href="https://code.claude.com/docs/en/costs">costs</a>, <a href="https://code.claude.com/docs/en/prompt-caching">prompt caching</a>, <a href="https://code.claude.com/docs/en/checkpointing">rewind</a> and <a href="https://code.claude.com/docs/en/memory">instruction files</a></li>
       <li><a href="https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence">Anthropic: Optimizing for cost and intelligence</a>, <a href="https://platform.claude.com/docs/en/about-claude/models/choosing-a-model">Choosing a model</a> and <a href="https://platform.claude.com/docs/en/about-claude/pricing">prices</a></li></ul>
@@ -273,5 +275,7 @@ what we tried that did not work, and the next step. Mark everything you are not 
 export const sections: Section[] = [
   { title: "Self-test", about: "Twenty real situations. See which habits are good, and which cost you time, money or quality.", meta: "3 parts, about ten minutes", parts: test },
   { title: "General: any agent", about: "Giving a task, context, checking the work, starting fresh and choosing a model.", meta: "10 parts, 3 code exercises, a quiz", parts: general },
+  claude,
+  senior,
+  interview,
 ];
-export const sectionsLater = ["Claude Code: instructions, skills, hooks, subagents, MCP, permissions, plans", "Senior level: harness, workflows, several agents, measuring, cost", "Interview: the terms, with answers and follow-up questions"];

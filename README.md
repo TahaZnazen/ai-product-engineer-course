@@ -10,7 +10,7 @@ An interactive course on building AI products. Lessons, quizzes and code exercis
     npm run build        # a static site in out/, ready for Vercel, Netlify or any web server
 
 - `content/lessonN.tsx` holds the text and quizzes, `content/labs/lessonN.ts` the exercises and their tests.
-- `content/agents.tsx` and `content/habits.ts` hold the separate track "Working with agents" and its self-test.
+- `content/agents*.tsx`, `content/habits.ts` and `content/terms.ts` hold the separate track "Working with agents" and its self-test.
 - `content/snippets.ts` holds the code samples. `node scripts/check-snippets.ts` checks them against the real packages.
 - `node tests/play.e2e.mjs out 1` plays lesson 1 like a learner (needs Playwright, and `node scripts/relative.ts` after the build).
 - Your progress is stored in your browser. There is no server and no account.

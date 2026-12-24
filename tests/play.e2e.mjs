@@ -1,4 +1,4 @@
-/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | misc> */
+/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | misc> */
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -104,6 +104,51 @@ async function agents() {
   if (!/Start lesson 1/.test(hero)) errors.push("the track changed the place of the lessons");
   if (!/Continue: Context/.test(track)) errors.push("the track does not remember its place");
 }
+
+/** The other sections of the track: played like a lesson, then their widgets. */
+const trackSections = {
+  async claude() {
+    await lesson("wa-where");
+    const p = await open();
+    await p.goto(`${base}#wa-allow`);
+    const says = async (call, want) => {
+      await p.click(`[data-play=rules] button:text-is("${call}")`);
+      const got = await p.innerText("[data-play=rules] [aria-live]");
+      if (!got.startsWith(want)) errors.push(`rules: ${call} gives "${got}", expected ${want}`);
+    };
+    await says("npm test", "It runs");
+    await says("git push origin main", "It asks");
+    await says("git push --force origin main", "Blocked");
+    await says("git push origin main --force", "It asks");
+    await says("rm -rf dist", "No rule");
+    await p.click("[data-play=rules] button:has-text('Bash(git push *)')");
+    await says("git push origin main", "It runs");
+  },
+  async senior() {
+    await lesson("wa-harness");
+    const p = await open();
+    await p.goto(`${base}#wa-harness`);
+    for (const n of ["A check", "Brakes", "Notes in files", "A fence", "A person at the end"]) await p.click(`[data-play=harness] button:text-is("${n}")`);
+    await p.waitForSelector("text=Now you can leave it alone");
+    const bars = async (id, widget) => { await p.goto(`${base}#${id}`); await p.waitForSelector(`[data-play=${widget}]`); return p.$$eval(`[data-play=${widget}] .bars b`, (x) => x.map((e) => e.textContent).join(" ")); };
+    const expect = (what, got, want) => { console.log(what, got); if (got !== want) errors.push(`${what}: ${got}, expected ${want}`); };
+    expect("vote", await bars("wa-models", "vote"), "70% 78% 84%");
+    await p.fill("#vote-same", "100");
+    expect("vote, all the same", await bars("wa-models", "vote"), "70% 70% 70%");
+    expect("repeat", await bars("wa-measure", "repeat"), "98% 42%");
+  },
+  async interview() {
+    await lesson("wa-ivstart");
+    const p = await open();
+    await p.goto(`${base}#wa-drill`);
+    const answer = async (button) => { await p.click("[data-play=drill] >> text=Show the answer"); await p.click(`[data-play=drill] button:text-is("${button}")`); };
+    await answer("Not yet");
+    for (let i = 0; i < 28; i++) await answer("I could say it");
+    console.log("drill:", (await p.innerText("[data-play=drill]")).split("\n")[0]);
+    await p.click("[data-play=drill] >> text=Start again");
+    await p.waitForSelector("text=0 of 28 terms");
+  },
+};
 
 async function lab(p, el) {
   const id = await el.getAttribute("data-lab");
@@ -216,7 +261,7 @@ async function phone(colorScheme) {
   await p.waitForSelector(".lessons");
   if (await tooWide(p) > 0) errors.push("home is too wide on a phone");
   if (shots) await p.screenshot({ path: `${shots}/m-${colorScheme}-home.png`, fullPage: true });
-  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {
@@ -233,6 +278,7 @@ async function phone(colorScheme) {
 try {
   if (what === "misc") await Promise.all([playgrounds(), phone("light"), phone("dark"), theme()]);
   else if (what === "agents") await agents();
+  else if (what in trackSections) await trackSections[what]();
   else await lesson(`l${what}-why`);
 } catch (e) { errors.push(`stopped: ${e.message.slice(0, 400)}`); }
 console.log("errors", [...new Set(errors)]);

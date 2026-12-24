@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -32,11 +32,11 @@ Nothing finds a new lesson by itself. Change all of these:
 
 ## The track "Working with agents"
 
-Separate from the lessons, without a number. Sections 1 and 2 exist; 3 to 5 are only named on the home page and need the owner's go-ahead.
+Separate from the lessons, without a number. Five sections: self-test, general, Claude Code, senior level, interview.
 
-- `content/agents.tsx`: `sections` (parts, quiz) and `sectionsLater`. `content/habits.ts`: the self-test. `content/labs/agents.ts`: the exercises. `components/agents.tsx`: its widgets.
+- `content/agents.tsx`: the list `sections`, and the parts of the first two. `content/agents-claude.tsx`, `agents-senior.tsx` and `agents-interview.tsx`: the others. `content/habits.ts`: the self-test. `content/terms.ts`: the interview terms. `content/labs/agents.ts`: the exercises. `components/agents.tsx`: its widgets.
 - Every id starts with `wa`, exercises with `wa-`. The home page uses this to keep the count of the lessons apart. The track keeps its place in `lastAgents`, the lessons in `last`.
-- A new section: add it to `sections`, give its area a `part` in `content/habits.ts`, and add its first part to `agents()` and `phone()` in `tests/play.e2e.mjs`.
+- A new section: add it to `sections`, point the situations in `content/habits.ts` to it, and add its first part to `trackSections` and `phone()` in `tests/play.e2e.mjs`.
 - Facts about Claude Code and other tools carry a date. Check them again when you edit the part.
 
 ## Things that will surprise you

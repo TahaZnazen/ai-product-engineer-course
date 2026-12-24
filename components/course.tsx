@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { sections, sectionsLater } from "@/content/agents";
+import { sections } from "@/content/agents";
 import { lesson1 } from "@/content/lesson1";
 import { lesson2 } from "@/content/lesson2";
 import { lesson3 } from "@/content/lesson3";
@@ -104,7 +104,6 @@ function Home() {
           {sections.map((s) => { const n = s.parts.filter((p) => done[p.id]).length; return (
             <li key={s.title}><div><h3>{s.title}</h3><p>{s.about}</p><p className="small">{s.meta}{n > 0 && `. ${n} done`}</p></div><a className="button" href={`#${s.parts[0]!.id}`} aria-label={`Open: ${s.title}`}>Open</a></li>); })}
         </ul>
-        <details><summary>Three more sections, not written yet</summary><ul style={{ listStyle: "none", padding: 0 }}>{sectionsLater.map((t) => <li key={t}>{t}</li>)}</ul></details>
       </section>
       <p className="small">Your answers and code stay in this browser. Nothing is sent anywhere. Colours: <a href="https://stephango.com/flexoki">Flexoki</a> by Steph Ango.</p>
     </main>

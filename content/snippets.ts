@@ -114,4 +114,64 @@ jobs:
         env:
           ANTHROPIC_API_KEY: \${{ secrets.ANTHROPIC_API_KEY }}
 `,
+  "protect-migrations.ts": `
+import { existsSync, readFileSync } from "node:fs";
+import { relative } from "node:path";
+
+function block(reason: string): never {
+  console.error(reason); // the agent reads this text
+  process.exit(2); // 2 blocks the edit
+}
+
+let path = "";
+try {
+  path = JSON.parse(readFileSync(0, "utf8")).tool_input.file_path;
+} catch {
+  block("Blocked: the hook could not read its input.");
+}
+if (typeof path !== "string" || path === "") block("Blocked: no file path.");
+
+const inside = relative(process.env.CLAUDE_PROJECT_DIR ?? process.cwd(), path).replaceAll("\\\\", "/");
+if (inside.startsWith("db/migrations/") && existsSync(path)) {
+  block("Blocked: old migrations are never edited. Add a new migration file.");
+}
+`,
+  "hook-settings.json": `
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "node \\"$CLAUDE_PROJECT_DIR\\"/.claude/hooks/protect-migrations.ts" }
+        ]
+      }
+    ]
+  }
+}
+`,
+  "permission-settings.json": `
+{
+  "permissions": {
+    "allow": ["Bash(npm test)", "Bash(npm run lint)"],
+    "ask": ["Bash(git push *)"],
+    "deny": ["Read(./.env)", "Read(./secrets/**)"]
+  }
+}
+`,
+  "migrate.sh": `
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p results
+
+while read -r file; do
+  name=$(echo "$file" | tr '/' '_')
+  claude -p "Move $file from the old logger to src/log.ts. Change nothing else. Run: npx vitest related --run $file" \\
+    --allowedTools "Read,Edit,Bash(npx vitest related *)" \\
+    --permission-mode dontAsk \\
+    --max-turns 20 \\
+    --max-budget-usd 1 \\
+    --output-format json < /dev/null > "results/$name.json" || echo "$file" >> failed.txt
+done < files.txt
+`,
 } as const;
