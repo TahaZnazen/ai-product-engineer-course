@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Aloud, mixed } from "@/components/blocks";
+import { Aloud, mixed, rich } from "@/components/blocks";
 import { AllOpen, useOpen } from "@/components/open";
 import { clearPicks, pick, useProgress } from "@/lib/progress";
 
@@ -84,7 +84,7 @@ export function Buckets({ k, groups = [], items }: { k: string; groups?: string[
   const choose = (i: number, j: number) => { first(j === items[i]!.a, `${key}.${i}`); pick(`${key}.${i}`, j); if (mine.every((m, n) => n === i || m !== undefined)) done(); };
   return <div data-buckets>{items.map((it, i) => { const g = it.g ?? groups; return (
     <div className="q" key={i}><div>{it.t}</div><div className="row">{g.map((x, j) => <button key={x} aria-pressed={mine[i] === j} onClick={() => choose(i, j)}>{x}</button>)}</div>
-      <div aria-live="polite">{mine[i] !== undefined && <><b className={mine[i] === it.a ? "fine" : ""}>{mine[i] === it.a ? "Correct." : `Better: "${g[it.a]}".`}</b> {it.why}</>}</div></div>); })}</div>;
+      <div aria-live="polite">{mine[i] !== undefined && <><b className={mine[i] === it.a ? "fine" : ""}>{mine[i] === it.a ? "Correct." : `Better: "${g[it.a]}".`}</b> {rich(it.why)}</>}</div></div>); })}</div>;
 }
 
 /** Find the trouble by pressing on it. `bad` has the reason for each cell, under "row.column". */

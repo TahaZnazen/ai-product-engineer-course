@@ -1,171 +1,276 @@
-import { Aloud, Code, Story, Table, Todo } from "@/components/blocks";
+import { Code, Table, Todo } from "@/components/blocks";
 import { SqlLab } from "@/components/lab";
+import { Buckets, Guess, Interview, Reveal, Rows, Story } from "@/components/story";
 import type { Part } from "../types";
-import { Play, Verdict } from "./bits";
+import { Play } from "./bits";
 
-export const production: Part[] = [
-  { id: "db-slow", nav: "Slow queries", title: "The site is slow. What now?", keep: "Measure, find the most expensive query, read its plan, change one thing, measure again.", body: <>
-    <p className="lead">&quot;The database is slow&quot; is the most frequent sentence, and the least useful one. Usually it is not the database. It is <b>two or three queries</b>. Your job is to find them, and not to guess.</p>
-    <h2>Step 1: find them</h2>
-    <p>The extension <code>pg_stat_statements</code> counts every query: how often, how long, how many pages. Many hosted databases have it ready. Sort by the <b>total</b> time, and not by the slowest one:</p>
-    <Code>{`select calls, round(total_exec_time) as total_ms, round(mean_exec_time, 1) as each_ms,
-       shared_blks_hit + shared_blks_read as pages, query
-from pg_stat_statements
-order by total_exec_time desc
-limit 10;`}</Code>
-    <p>A query with 5 ms that runs 2 million times a day costs more than a report with 30 seconds that runs once. People complain about the report. The users suffer from the first one.</p>
-    <h2>Step 2: is it working or waiting?</h2>
-    <p>If the plan is fast when you try it alone, the query is probably <b>waiting</b>: for a lock, for a free connection, for the disk. Look at <code>pg_stat_activity</code>, in the columns <code>state</code> and <code>wait_event</code>.</p>
-    <h2>Step 3: read the plan, and look here</h2>
-    <Table head={["What you see", "Probably", "Try"]} rows={[
-      ["Seq Scan, and many rows removed by the filter", "No index fits", "An index, or free the column from the function"],
-      ["Estimate 5, reality 50,000", "Old or missing statistics", "analyze. Then look at conditions that depend on each other, such as city and country"],
-      ["loops=50000", "A nested loop that was not expected", "An index on the inner side, or better estimates"],
-      ["Sort Method: external merge, Disk", "The sort does not fit into memory", "An index that is sorted already, fewer rows, or more work_mem for this query"],
-      ["Many pages, few rows, index used", "The rows are spread everywhere, or the table is bloated", "A covering index, or look at vacuum"],
-      ["Everything looks good, and it returns 80,000 rows", "The code asks for too much", "limit, or let the database do the counting"]]} />
-    <h2>Step 4: change one thing</h2>
-    <p>One. Otherwise you do not know what helped, and you keep an index that nobody needs. Test it with <b>real amounts of data</b>. With 100 rows, every query is fast.</p>
-    <h2>What is cheap and what is expensive?</h2>
-    <p>A list for daily use. All numbers are pages that were read in our shop:</p>
-    <Table head={["Cheap", "Expensive"]} rows={[
-      ["Find a row by its id: 3", "Find rows by a column without an index: 841"],
-      ["The newest 5 orders of a customer, with the right index: 8", "The same without it: 841"],
-      ["Continue a list after the last row: 3", "offset 90000: 1,013"],
-      ["One query with a join and a group: 890", "A query inside the query for each customer: 108,918"],
-      ["The top 10 without an index: 841, but only 26 kB of memory", "Sorting all 100,000: 841, and 5 to 9 MB"],
-      ["Does at least one row exist? (exists): it stops at the first", "count(*) > 0: it counts all of them"]]} />
-    <p><code>count(*)</code> over a whole table is never free in Postgres: because of the versions, it has to look which rows are visible to you. For &quot;about 100,000 results&quot;, take the estimate from <code>pg_class.reltuples</code>.</p>
+/* Parts in steps. The numbers of pages are measured: see playgrounds.ts and tests/sql.test.ts. */
+const Slow = () => <Story id="p-db-slow" screens={[
+  { h: "The problem: which of these three?", need: ["total"], next: "Working or waiting?", body: <>
+    <p>&quot;The database is slow.&quot; Usually it&apos;s two or three queries. The extension <code>pg_stat_statements</code> counts each one:</p>
+    <Rows name="pg_stat_statements, one day" head={["query", "calls", "each", "total"]} rows={[["monthly report", "2", "30 s", "1 minute"], ["orders of a customer", "2,000,000", "5 ms", "2.8 hours"], ["search in the admin tool", "400", "800 ms", "5 minutes"]]} />
+    <p>Which one do you repair first?</p>
+    <Guess k="total" right={1} o={[
+      ["The report, because people complain about it", <p key="1">It costs a minute per day. Tell the people that it&apos;s being looked at, and take the other one first.</p>],
+      ["The orders of a customer", <p key="2">Yes. The total time counts. This query uses the database for nearly three hours each day, and every user waits for it.</p>],
+      ["The search, since 800 ms is too slow for a tool", <p key="3">It is. It comes second.</p>]]} />
   </> },
+  { h: "Working or waiting?", need: ["wait"], next: "Read the signs", body: <>
+    <p>The query takes 5 ms when you try it. In the statistics, some calls took 4 seconds. What do you check?</p>
+    <Guess k="wait" right={0} o={[
+      ["What these calls were waiting for", <p key="1">Yes. If the plan is fast alone, the query waits for a lock, a connection or the disk. Look into <code>pg_stat_activity</code>, at <code>state</code> and <code>wait_event</code>.</p>],
+      ["Whether an index could make it 3 ms", <p key="2">Then the slow calls would take 3.998 seconds.</p>],
+      ["The version of the database", <p key="3">It&apos;s the same for the fast calls.</p>]]} />
+  </> },
+  { h: "Read the signs", need: ["signs"], next: "Cheap or expensive?", body: <>
+    <p>You have the plan. What do you try?</p>
+    <Buckets k="signs" groups={["Index", "Statistics", "Ask for less"]} items={[
+      { t: "Seq Scan, and 99% of the rows removed by the filter", a: 0, why: "No index fits, or the column is hidden in a function." },
+      { t: "It expected 5 rows, and got 50,000", a: 1, why: "Run analyze. Then look at conditions that depend on each other, such as city and country." },
+      { t: "Everything looks good, and it returns 80,000 rows", a: 2, why: "Nobody reads 80,000 rows. Use a limit, or let the database count." },
+      { t: "An index is used, and it reads 9,000 pages for 100 rows", a: 0, why: "The rows are spread everywhere. An index that contains the needed columns can answer alone. Or the table is bloated." }]} />
+    <p>Then change <b>one</b> thing, with a realistic amount of data, and measure again. If you change three, you keep two that nobody needs.</p>
+  </> },
+  { h: "Cheap or expensive?", need: ["cheap"], next: "Interview", body: <>
+    <p>All numbers are pages, measured in our shop. Sort them before you look:</p>
+    <Buckets k="cheap" groups={["Below 10", "About 900", "Over 100,000"]} items={[
+      { t: "One row by its id", a: 0, why: "3 pages." },
+      { t: "The newest 5 orders of a customer, with the right index", a: 0, why: "8 pages. Without the index: 841." },
+      { t: "All customers with their last order, in one join with a group", a: 1, why: "890 pages." },
+      { t: "The same with a query inside the query", a: 2, why: "108,918 pages, because it runs once per customer." }]} />
+    <p>One surprise: <code>count(*)</code> over a whole table is never free, because the database has to look which versions of the rows are visible. For &quot;about 100,000 results&quot;, take the estimate from <code>pg_class.reltuples</code>. To see whether there&apos;s any row, use <code>exists</code>: it stops at the first one.</p>
+  </> },
+  { h: "Interview", body: <Interview ask="A page is slow. Take me through your search." answer={<>&quot;First I find out where the time goes: browser, server or database. If it&apos;s the database, I look for the queries with the largest total time. For the first one I check whether it works or waits. If it works, I read the plan and look for the step that reads much and returns little. I change one thing, compare the pages, and look at the statistics again the next day.&quot;</>}
+    more={[
+      ["The query is already as good as possible, and still too slow. What now?", "Then the question is wrong. Does the user need all of it, now and exactly? I can calculate it in advance, show less, or answer with numbers from five minutes ago."],
+      ["How do you prevent slow queries before they go live?", "A test with realistic data, and a limit for the number of queries per request. And `statement_timeout`, so that one bad query doesn't take the whole system."]]}
+    keep="Sort by total time, read one plan, change one thing, measure again." /> },
+]} />;
 
-  { id: "db-offset", nav: "Long lists", title: "Why page 4,501 is slow", keep: "OFFSET reads everything that it skips. Remember the last row, and continue after it.", body: <>
-    <p className="lead">Page 1 of the list needs a tenth of a millisecond. The robot of a search engine arrives and opens page 4,501. Then 4,502. The processor of your database goes up, and you do not know why.</p>
+const Offset = () => <Story id="p-db-offset" screens={[
+  { h: "The problem: a robot opens page 4,501", need: ["skip"], next: "Measure it", body: <>
+    <p>Page 1 of a list takes a tenth of a millisecond. Then the robot of a search engine opens page 4,501, 4,502 and so on, and the database gets busy. The query says <code>limit 20 offset 90000</code>. What does the database do with the 90,000?</p>
+    <Guess k="skip" right={2} o={[
+      ["It jumps over them with the index", <p key="1">An index finds a value, and doesn&apos;t know which one is number 90,000.</p>],
+      ["It keeps them in memory for the next page", <p key="2">Each request starts from the beginning.</p>],
+      ["It reads them and throws them away", <p key="3">Yes, for each page again, and for the next one 20 more.</p>]]} />
+  </> },
+  { h: "Measure it", need: ["after"], next: "Offset or keyset?", body: <>
     <Play id="offset" />
-    <p><code>offset 90000</code> does not jump. It reads 90,000 rows and throws them away. <b>3 pages for page 1, and 1,013 for page 4,501.</b> Each further page is a little slower. There is a second problem: while somebody reads, new orders arrive, everything moves, and on page 2 the reader sees two rows again.</p>
-    <p>The better way is called <b>keyset pagination</b>, or cursor. You do not ask for &quot;page 5&quot;. You ask for &quot;20 after this one&quot;. With an index, it is always equally fast, and nothing moves.</p>
-    <Table head={["", "offset", "keyset"]} rows={[
-      ["Speed", "Gets worse with each page", "Always the same"],
-      ["New rows while reading", "Rows appear twice or are missed", "No problem"],
-      ["Jump to page 37", "Possible", "Not possible"],
-      ["Good for", "Small lists, tools for the team", "Feeds, APIs, exports, everything endless"]]} />
-    <p>The order must be <b>unique</b>. Two orders can have the same time, so take the id as a second column. Give the caller a token that contains both values, and not the raw columns. Then you can change it later.</p>
-    <SqlLab id="db-next"><p>Build it. The comparison of two columns at once looks unusual, but it says exactly what you mean.</p></SqlLab>
+    <Reveal k="after" label="Explain the results"><p>3 pages for page 1, and 1,013 for page 4,501. The third query needs 3 again. It doesn&apos;t say &quot;page 4,501&quot;, but &quot;20 after this one&quot;. This is <b>keyset pagination</b>, or a cursor.</p></Reveal>
   </> },
+  { h: "Offset or keyset?", need: ["fit"], next: "Write it", body: <>
+    <Table head={["", "offset", "keyset"]} rows={[["Speed", "Worse with each page", "Always the same"], ["New rows while reading", "Rows appear twice or are missed", "No problem"], ["Jump to page 37", "Possible", "Not possible"]]} />
+    <Buckets k="fit" groups={["Offset is fine", "Keyset"]} items={[
+      { t: "A table of 300 suppliers in the admin tool", a: 0, why: "Small, and people like to see page numbers." },
+      { t: "A public API for all orders", a: 1, why: "Somebody will export everything." },
+      { t: "An endless feed", a: 1, why: "New posts arrive while the user scrolls." }]} />
+    <p>The order must be <b>unique</b>. Two orders can have the same time, so the id is the second column. Give the caller a token that contains both values, so that you can change it later.</p>
+  </> },
+  { h: "Write it", next: "Interview", body: <SqlLab id="db-next"><p>The comparison of two columns at once looks unusual, but it says exactly what you mean.</p></SqlLab> },
+  { h: "Interview", body: <Interview ask="How would you build pagination for an API?" answer={<>&quot;With a cursor. The answer contains the items and a token for the next page. The token holds the sort value and the id of the last item, and the query continues after them. It&apos;s equally fast on each page, and new items don&apos;t move the list. The order has to be unique and needs an index. For small lists in an internal tool, offset is simpler and good enough.&quot;</>}
+    more={[
+      ["The product manager wants \"page 1 of 4,812\". What do you say?", "That the exact number costs a full count at each request. I offer \"more than 1,000\", or an estimate. Usually the number isn't needed for anything."],
+      ["How do you go back one page?", "The same condition in the other direction, with the first item of the page, and then I turn the result around. Or the client keeps the old tokens."]]}
+    keep="Don't skip. Remember the last row, and continue after it." /> },
+]} />;
 
-  { id: "db-change", nav: "Changing tables", title: "Changing a table while people use it", keep: "First add, then move the data, then switch the code, and only at the end remove. Each step must work with the old and the new code.", body: <>
-    <p className="lead">You rename a column from <code>name</code> to <code>full_name</code>. The command needs one millisecond. For the next three minutes, while the new version of your code is rolled out, the old servers ask for <code>name</code>, and every request fails.</p>
-    <p>Two different things can go wrong with a <b>migration</b>, which is a change of the tables:</p>
-    <ul><li><b>It blocks.</b> The command needs the table for itself, and everybody waits.</li><li><b>It does not fit.</b> For some time, old and new code run together.</li></ul>
+const Change = () => <Story id="p-db-change" screens={[
+  { h: "The problem: one millisecond, three minutes of errors", need: ["name"], next: "What is written again?", body: <>
+    <p>You rename a column from <code>name</code> to <code>full_name</code>. The command takes a millisecond. For the next three minutes, every second request fails. Why?</p>
+    <Guess k="name" right={1} o={[
+      ["The table was locked for three minutes", <p key="1">The lock was gone after a millisecond.</p>],
+      ["Old servers were still asking for name", <p key="2">Yes. During a release, old and new code run together for some time. A change of the tables, a <b>migration</b>, has to fit both.</p>],
+      ["The indexes had to be created again", <p key="3">They keep working after a rename.</p>]]} />
+  </> },
+  { h: "What is written again?", need: ["file"], next: "Dangerous or safe?", body: <>
+    <p>The second danger is the lock: some commands need the table for themselves, and work for a long time. The number of the file shows whether the table was written again:</p>
     <Play id="change" />
-    <p>The number of the file tells you what happened. A new column with a fixed default: the same file, so nothing was rewritten. Another type: a new file, so <b>all rows were written again</b>, while nobody could read the table. In our shop it is a tenth of a second. With 500 million rows, it can be an hour.</p>
-    <h2>Dangerous and safe</h2>
-    <Table head={["You want", "Dangerous", "Safe"]} rows={[
-      ["A new index", "create index (stops all writing)", "create index concurrently. Not inside a transaction. If it fails, delete the invalid index and try again"],
-      ["A new rule", "add constraint (checks all rows under a strong lock)", "add ... not valid, and then validate constraint as a second step"],
-      ["A required column", "add column ... not null without a default (fails if there are rows)", "With a constant default. Or: add it empty, fill it in small steps, then add the rule"],
-      ["Another type", "alter column type", "A new column, fill it, switch, remove the old one"],
-      ["A new name", "rename", "The same: add, copy, switch, remove. Or do not do it. A bad name is cheaper"],
-      ["To fill 10 million rows", "One update", "Steps of 1,000 to 10,000 rows, with a commit after each"]]} />
-    <h2>Expand and contract</h2>
-    <p>The pattern behind the right column has four steps, and each is released separately:</p>
-    <ol><li><b>Expand:</b> add the new column. The old code does not notice it.</li><li><b>Write both:</b> the new code writes to the old and the new column. Then fill the old rows.</li><li><b>Switch:</b> the code reads from the new one. Watch it for some days.</li><li><b>Contract:</b> remove the old one.</li></ol>
-    <p>At every moment, you can go back one step. In an interview, this answer shows that you have worked with a system that must not stop.</p>
-    <p>And always, before a migration in production: <code>set lock_timeout = &apos;2s&apos;</code>. You have seen the traffic jam.</p>
-    <p className="small">The last example is a warning: deleting one customer takes 7 ms without an index on the foreign key, and below 1 ms with it. Imagine it with 100 million orders.</p>
+    <Reveal k="file" label="Explain the results">
+      <p>A new column with a fixed default: the same file, so nothing was rewritten. Another type: a new file. All rows were written again, while nobody could read the table. Here it takes a tenth of a second, and with 500 million rows perhaps an hour.</p>
+      <p>The last example is a warning of another kind: deleting one customer takes several milliseconds without an index on the foreign key, because all orders are searched.</p></Reveal>
   </> },
-
-  { id: "db-conn", nav: "Connections", title: "Too many people in the kitchen", keep: "A database works best with few connections that are always busy. Put a pool in front of it.", body: <>
-    <p className="lead">Your site grows. You start 50 small servers, and each opens 10 connections. Suddenly: <code>FATAL: sorry, too many clients already</code>. You raise the limit from 100 to 1,000, and now everything is slower than before.</p>
-    <p>In Postgres, each connection is its own process, with its own memory. And a server with 8 processor cores can calculate 8 things at the same time. If 500 queries are active, they push each other out of the way. Think of a kitchen: with 40 cooks, dinner is not ready sooner.</p>
-    <p>A <b>pool</b> keeps a few open connections and lends them out. A request takes one, uses it for some milliseconds and gives it back. Opening a new one each time would be expensive: network, encryption, password, a new process.</p>
-    <h2>How many?</h2>
-    <p>Fewer than you think. A common starting point for the number of <b>active</b> connections is two to four for each processor core. Then measure. It is better if requests wait for a short time in front of the database than if all of them are slow inside it.</p>
-    <Code file="A small calculation">{`One query needs 5 ms  ->  one connection can do 200 per second.
-20 connections        ->  4,000 queries per second.
-If one request holds its connection for 2 seconds (because it waits
-for a payment inside a transaction), it is 0.5 per second.`}</Code>
-    <p>So the time for which a connection is <b>held</b> matters more than their number. It is the same rule again: short transactions.</p>
-    <h2>Serverless</h2>
-    <p>Functions that start by themselves in the cloud are the classic problem: 500 of them start at once, and each wants a connection. A pool inside each function does not help. You need one <b>in between</b>, such as PgBouncer, or the pooler of your provider. In its usual mode, you share a connection with others after each transaction. So nothing that stays on a connection is safe: <code>set</code> without <code>local</code>, or locks for a session.</p>
-    <Verdict good="One pool for each server process. A limit for how long a request waits for a connection. Close a transaction in every case, also after an error." bad="A new connection for each request. A pool of 100 on each of 50 servers. Forgetting to give a connection back in the error case." cost="Each connection needs memory, up to several megabytes, and work for the server, even if it does nothing." />
+  { h: "Dangerous or safe?", need: ["safe"], next: "The pattern", body: <>
+    <p>A table with 500 million rows, during the day:</p>
+    <Buckets k="safe" groups={["Safe", "Dangerous"]} items={[
+      { t: <code>create index concurrently</code>, a: 0, why: "Writing goes on. If it fails, drop the invalid index and try again. It can't run inside a transaction." },
+      { t: <code>alter column total_cents type bigint</code>, a: 1, why: "All rows are written again under a strong lock. Better: a new column, fill it, switch." },
+      { t: <><code>add constraint … not valid</code>, later <code>validate constraint</code></>, a: 0, why: "New rows are checked at once, and old ones later, without blocking." },
+      { t: "One update that fills 10 million rows", a: 1, why: "Locks, a huge log and as many old versions. Take portions of some thousand, with a commit after each." }]} />
+    <p>And before each migration: <code>set lock_timeout = &apos;2s&apos;</code>. Then your change gives up, and not your users.</p>
   </> },
+  { h: "The pattern: expand and contract", need: ["steps"], next: "Interview", body: <>
+    <ol><li><b>Expand:</b> add the new column. The old code doesn&apos;t notice it.</li><li><b>Write both:</b> the new code writes both columns. Then fill the old rows.</li><li><b>Switch:</b> the code reads the new one. Watch it for some days.</li><li><b>Contract:</b> remove the old one.</li></ol>
+    <p>You are at step 3, and the new code has a mistake. What is the good thing about this pattern?</p>
+    <Guess k="steps" right={0} o={[
+      ["You go back one version, and all data is still there", <p key="1">Yes, because the old column is still written. After step 4, there&apos;s no way back. So wait with it.</p>],
+      ["Mistakes are found automatically by the database", <p key="2">It doesn&apos;t know what your columns mean.</p>],
+      ["The change is finished more quickly", <p key="3">It takes days in place of a minute. This is the price.</p>]]} />
+  </> },
+  { h: "Interview", body: <Interview ask="How do you change a large table without downtime?" answer={<>&quot;In small steps, each of which works with the old and the new code. First I add something, then both versions write it, then I fill the old rows in portions, switch the reading, and remove the old part much later. I avoid commands that rewrite the table or hold a strong lock, build indexes concurrently, and set a lock timeout. At each moment, I can go back one step.&quot;</>}
+    more={[
+      ["Who runs the migration, and when?", "The pipeline, before the new code starts. The migration is in the same repository. Long work, such as filling rows, runs as a job of its own, and not inside the release."],
+      ["Would you undo a migration that went wrong?", "Usually I go forward with a new one. Undoing is dangerous when new data has arrived meanwhile. That's why the steps are small."]]}
+    keep="Add, write both, switch, remove. Each step fits the old and the new code."><p>The side of the code: <a href="#be-deploy">Deployments without downtime</a>.</p></Interview> },
+]} />;
 
-  { id: "db-grow", nav: "Growing", title: "What to do when it gets too much", keep: "Go up the ladder one step at a time. Most products never need the last step.", body: <>
-    <p className="lead">In interviews, somebody will ask: &quot;Now you have 100 times as many users.&quot; Many candidates say &quot;sharding&quot; at once. It is the last step of a ladder, and the most expensive one.</p>
+const Conn = () => <Story id="p-db-conn" screens={[
+  { h: "The problem: a higher limit made it slower", need: ["more"], next: "Functions in the cloud", body: <>
+    <p>50 small servers open 10 connections each, and Postgres says <code>FATAL: sorry, too many clients already</code>. Somebody raises the limit from 100 to 1,000. The error is gone, and everything is slower. Why?</p>
+    <Guess k="more" right={2} o={[
+      ["The network can't carry so many connections", <p key="1">500 connections are nothing for a network.</p>],
+      ["The new limit needs a restart to work well", <p key="2">It needs one, and it has worked since then.</p>],
+      ["Too many queries fight for the same processors", <p key="3">Yes. In Postgres, each connection is a process of its own. 8 cores calculate 8 things at a time. 500 active queries push each other out of the way.</p>]]} />
+    <p>So the application keeps a small number open and lends them out, a <b>pool</b>. A common start is two to four active connections per processor core. How to calculate the size, and what happens when one is held too long: <a href="#be-pools">Connection pools</a>.</p>
+  </> },
+  { h: "Functions in the cloud", need: ["fn"], next: "Interview", body: <>
+    <p>Your backend runs as serverless functions. 500 of them start in the same moment, each with a pool of 5. What helps?</p>
+    <Guess k="fn" right={0} o={[
+      ["One pooler between the functions and the database", <p key="1">Yes, such as PgBouncer, or the one of your provider. The functions connect to it, and it uses a few dozen real connections.</p>],
+      ["A pool of 1 in each function", <p key="2">500 in place of 2,500. Better, and still too many.</p>],
+      ["A larger database", <p key="3">It raises the limit a little, and costs money each month.</p>]]} />
+    <p>In its usual mode, you share a connection with others after each transaction. So nothing that stays on a connection is safe: no <code>set</code> without <code>local</code>, and no locks for a session.</p>
+  </> },
+  { h: "Interview", body: <Interview ask="How many database connections does your application need?" answer={<>&quot;Fewer than people think. I start with the queries per second and the time for which a connection is held. 1,000 queries of 5 ms need five busy connections, so 20 are plenty. More active connections than a few per core make the database slower. If there are many app servers or functions, a pooler stands in between. And I set a limit for how long a request waits for a connection.&quot;</>}
+    more={[
+      ["Why do requests wait outside, and not in the database?", "Outside, waiting costs nearly nothing. Inside, each one takes memory and processor time, and slows down the ones that work."],
+      ["The pool is empty, and the database has nothing to do. What is it?", "Connections are held without being used: a slow call inside a transaction, or code that doesn't give them back after an error."]]}
+    keep="Few connections that are always busy. Hold each one for a short time." /> },
+]} />;
+
+const Grow = () => <Story id="p-db-grow" screens={[
+  { h: "The question: 100 times as many users", need: ["first"], next: "What helps with what?", body: <>
+    <p>In an interview: <b>&quot;Now you have 100 times as many users.&quot;</b> Many candidates say &quot;sharding&quot;. What is the better first sentence?</p>
+    <Guess k="first" right={1} o={[
+      ["\"I'd add read replicas and a cache.\"", <p key="1">Perhaps. If the problem is writing, neither helps.</p>],
+      ["\"What is at its limit: reading, writing or memory?\"", <p key="2">Yes. Each of them needs another step.</p>],
+      ["\"I'd move to a distributed database.\"", <p key="3">The most expensive answer, for a problem that nobody has described yet.</p>]]} />
+  </> },
+  { h: "What helps with what?", need: ["ladder"], next: "The vanished comment", body: <>
     <Table head={["Step", "Helps with", "What you pay"]} rows={[
-      ["1. Repair the queries and indexes", "Nearly everything", "Some hours"],
-      ["2. A larger machine", "Everything. It goes surprisingly far", "Money. And one day it ends"],
-      ["3. A cache in front", "The same questions again and again", "The answer can be old. You must know when to throw it away"],
-      ["4. Read replicas", "Much more reading than writing", "A copy is always a little behind"],
-      ["5. Partitions", "Very large tables with a natural limit, such as the date", "Every query should contain this column"],
-      ["6. Move a part to its own database", "One part has very different needs", "No joins and no common transactions with the rest"],
-      ["7. Sharding", "Too much writing for one machine", "Everything gets harder: joins, unique values, transactions, moving data"]]} />
-    <h2>Replicas, and the vanished comment</h2>
-    <p>A <b>replica</b> is a second server that reads the diary (the WAL) of the first, and does the same. You write to the first, called the primary, and read from the others. Normally it is a few milliseconds behind.</p>
-    <Story><p>A user writes a comment and presses Save. The page loads again, this time from a replica that is 200 ms behind. The comment is not there. The user writes it again.</p></Story>
-    <p>The usual repair: after a user has written something, this user reads from the primary for a few seconds. The word for the problem is <b>replication lag</b>, and the promise that you want to keep is called <i>read your own writes</i>. Replicas also help if the primary breaks: one of them takes over.</p>
-    <h2>Partitions</h2>
-    <p>One large table is split into smaller ones, for example one for each month. The database only opens those that it needs. The best part is deleting: to remove the data of January, you drop one partition. This takes a moment. Deleting 50 million rows takes hours, and leaves 50 million dead versions behind. The documentation gives a rough rule: it is worth it when the table is larger than the memory of the server.</p>
-    <h2>Sharding</h2>
-    <p>The rows are distributed over several databases, for example by company. The most important decision is the <b>key</b>. If you choose the company, everything of one company is together, and most queries need only one shard. But one very large customer can fill a shard alone. You cannot easily change the key later.</p>
-    <p>Also a good answer: &quot;I would first measure what is at its limit: reading, writing, memory or connections. Each of them needs a different step.&quot;</p>
+      ["1. Repair queries and indexes", "Nearly everything", "Some hours"],
+      ["2. A larger machine", "Everything. It goes surprisingly far", "Money, and one day it ends"],
+      ["3. A cache", "The same questions again and again", "Old answers"],
+      ["4. Read replicas", "Much more reading than writing", "Copies are a little behind"],
+      ["5. Partitions", "Very large tables with a natural limit, such as the date", "Every query needs this column"],
+      ["6. A part gets its own database", "One part has very different needs", "No joins with the rest"],
+      ["7. Sharding", "Too much writing for one machine", "Joins, unique values and transactions get hard"]]} />
+    <Buckets k="ladder" groups={["Replica", "Partitions", "Sharding"]} items={[
+      { t: "Reports slow down the shop", a: 0, why: "They read from the copy." },
+      { t: "Each night, 50 million old rows are deleted, for hours", a: 1, why: "One partition per month. Dropping one takes a moment, and leaves no old versions." },
+      { t: "The largest machine can't take the writes any more", a: 2, why: "The last step, and most products never need it." }]} />
   </> },
+  { h: "The vanished comment", need: ["lag"], next: "Interview", body: <>
+    <p>A user saves a comment. The page reloads from a replica that is 200 ms behind, and the comment isn&apos;t there. The user writes it again. What is the usual repair?</p>
+    <Guess k="lag" right={0} o={[
+      ["This user reads from the primary for some seconds", <p key="1">Yes. The delay is called <b>replication lag</b>, and the promise is <i>read your own writes</i>. All others can go on reading from the replica.</p>],
+      ["The save waits until all replicas have it", <p key="2">Correct, and each write gets slower. If one replica is down, nobody can write.</p>],
+      ["The page reloads after five seconds", <p key="3">Everybody waits, and on a bad day five seconds aren&apos;t enough.</p>]]} />
+    <p>For partitions and shards, the most important decision is the <b>key</b>. If you choose the company, everything of one company is together. You can&apos;t easily change it later. More: <a href="#sd-replicate">Replication</a> and <a href="#sd-shard">Sharding</a>.</p>
+  </> },
+  { h: "Interview", body: <Interview ask="How do you scale a relational database?" answer={<>&quot;I first measure what is at its limit. Queries and indexes come first, then a larger machine, because both keep the system simple. If it&apos;s reading, a cache or replicas help, and I handle the delay for the user who has just written. For very large tables with old data, partitions. Sharding is the last step, only if one machine can&apos;t take the writes, because it makes joins and transactions hard.&quot;</>}
+    more={[
+      ["How far does one machine go?", "Further than most products need. A large server does many thousand simple writes per second. I'd calculate with the numbers of the product before I believe either side."],
+      ["When is a table large enough for partitions?", "The documentation gives a rough rule: when it's larger than the memory of the server. For me, the deletion of old data is usually the reason."],
+      ["What does a replica do when the primary fails?", "It can take over. But the last writes may be missing, if it was behind. How much may be lost is a decision of the business."]]}
+    keep="Measure what is at its limit. Then go up one step, not seven." /> },
+]} />;
 
-  { id: "db-choose", nav: "Which database", title: "Postgres, or something else?", keep: "Begin with Postgres. Add a second system only for a problem that you have measured.", body: <>
-    <p className="lead">There are hundreds of databases, and each has a page that explains why it is faster. A second database also means a second backup, a second thing that fails at night, and data that must be the same in two places.</p>
-    <p>So the question is not &quot;which one is best&quot;. It is: <b>which question do I ask most often, and what may never go wrong?</b></p>
+const Choose = () => <Story id="p-db-choose" screens={[
+  { h: "The problem: four databases on the first day", need: ["four"], next: "Kinds of databases", body: <>
+    <p>A team of three begins a product, and plans Postgres, MongoDB, Redis and Elasticsearch. What do they get with the second, third and fourth?</p>
+    <Guess k="four" right={2} o={[
+      ["Each task gets the best tool, so it's faster", <p key="1">With 200 users, all of them are fast.</p>],
+      ["Independence from a single provider", <p key="2">Now they depend on four.</p>],
+      ["Three more backups, and data that must agree", <p key="3">Yes. And three more systems that fail at night. A second one needs a reason that somebody has measured.</p>]]} />
+  </> },
+  { h: "Kinds of databases", need: ["kind"], next: "Rows and columns", body: <>
     <Table head={["Kind", "Strong at", "Weak at", "Examples"]} rows={[
       ["Relational", "Rules, joins, transactions, new questions later", "Spreading writes over many machines", "Postgres, MySQL"],
-      ["In one file", "Apps, small tools, tests. No server at all", "Many writers at the same time", "SQLite"],
-      ["Key and value, in memory", "Cache, sessions, counters. Very fast", "Questions about the content. Data must fit into memory", "Redis, Valkey"],
-      ["Documents", "Objects that are always read as a whole", "Relations between them, rules", "MongoDB"],
-      ["Columns, for analysis", "Sums over billions of rows", "Changing single rows", "ClickHouse, BigQuery, DuckDB"],
-      ["Search", "Full text, typing mistakes, ranking", "Being the only copy of the truth", "Elasticsearch, OpenSearch"],
-      ["Vectors", "\"Find what is similar in meaning\"", "Exact questions", "pgvector inside Postgres, Qdrant, Pinecone"]]} />
-    <p className="small">General knowledge, not a measurement. The limits move every year. Check them for your case.</p>
-    <h2>Why columns are so fast for analysis</h2>
-    <p>Postgres stores rows together: the whole order on one page. For &quot;the sum of all totals&quot;, it has to read every column of every order. A database for analysis stores each column on its own, and reads only one of them. For the opposite question, &quot;give me order 77&quot;, it has to collect the pieces. The two are made for different work: <b>OLTP</b>, many small changes, and <b>OLAP</b>, few large questions.</p>
-    <h2>JSON in Postgres</h2>
+      ["In one file", "Apps, small tools, tests", "Many writers at the same time", "SQLite"],
+      ["Key and value", "Cache, sessions, counters", "Questions about the content", "Redis, Valkey"],
+      ["Documents", "Objects that are always read as a whole", "Relations, rules", "MongoDB"],
+      ["Columns", "Sums over billions of rows", "Changing single rows", "ClickHouse, BigQuery, DuckDB"],
+      ["Search", "Full text, typing errors, ranking", "Being the only copy", "Elasticsearch, OpenSearch"],
+      ["Vectors", "\"Find something similar in meaning\"", "Exact questions", "pgvector, Qdrant, Pinecone"]]} />
+    <p className="small">General knowledge, and no measurement. The limits move every year.</p>
+    <Buckets k="kind" groups={["Relational", "Columns", "One file"]} items={[
+      { t: "A shop with orders and payments", a: 0, why: "Rules and transactions." },
+      { t: "Average time per country over two billion events", a: 1, why: "It reads two columns of very many rows." },
+      { t: "An app on a phone that works offline", a: 2, why: "No server is needed." }]} />
+  </> },
+  { h: "Rows and columns", need: ["olap"], next: "JSON in Postgres", body: <>
+    <p>Postgres stores rows together: the whole order on one page. A database for analysis stores each column on its own. The question is &quot;the sum of all totals&quot;. Why is the second one so much faster?</p>
+    <Guess k="olap" right={1} o={[
+      ["It has already calculated all the sums", <p key="1">Some do this too, if you ask for it. It&apos;s not the reason.</p>],
+      ["It reads only one column of each order", <p key="2">Yes, and equal kinds of values are easy to compress. For &quot;give me order 77&quot;, it has to collect all the pieces. These are two kinds of work: <b>OLTP</b>, many small changes, and <b>OLAP</b>, few large questions.</p>],
+      ["It always runs on many machines", <p key="3">DuckDB does it on a laptop.</p>]]} />
+  </> },
+  { h: "JSON in Postgres", need: ["json"], next: "Interview", body: <>
     <Play id="json" />
-    <p>With <code>jsonb</code>, you can store documents and search in them, also with an index: 37 pages in place of 400. Use it for data whose form you do not control, such as the answer of another service. For your own data, use columns. The third example shows why: a typing mistake in a key, and nobody complains.</p>
-    <h2>For AI products</h2>
-    <p>To find texts with a similar meaning, each text becomes a list of numbers, an <b>embedding</b>. With the extension <code>pgvector</code>, you can store it in the same row as the text. This is more useful than it sounds: &quot;similar documents, <b>only of this customer</b>, and only the current version&quot; is then one query with an ordinary <code>where</code>. With a separate vector database, you have to keep the rights and the versions the same in two systems. Begin with one, and change it when you have measured that it is too slow. The section &quot;Choose and design&quot; continues here, with <a href="#db-when">when to use which</a> and <a href="#db-ai">data for AI</a>.</p>
+    <p>With an index, the search in the JSON is fast. Look at the third example. For which data do you use <code>jsonb</code>?</p>
+    <Guess k="json" right={0} o={[
+      ["For data whose form others decide", <p key="1">Yes, such as the answer of another service. For your own data, use columns. A typing error in a key was accepted, and nobody will ever find this event.</p>],
+      ["For everything, so the schema stays flexible", <p key="2">The schema is still there. It&apos;s only in your code now, and nobody checks it.</p>],
+      ["For nothing, because it's slower than columns", <p key="3">With an index it&apos;s fast enough for most cases.</p>]]} />
   </> },
+  { h: "Interview", body: <Interview ask="When would you not use Postgres?" answer={<>&quot;When I&apos;ve measured a need that it doesn&apos;t meet: analysis over billions of rows, a cache with very many small reads, search with typing errors over millions of texts, or more writes than one machine takes. Until then, one system is easier to run than two. If I add a second one, it&apos;s a copy that I can build again, and Postgres stays the truth.&quot;</>}
+    more={[
+      ["We build an AI product. Do we need a vector database?", "At the start, no. pgvector keeps the vector in the same row as the text, so rights and versions are an ordinary condition. I'd change when I measure that it's too slow."],
+      ["The team knows MongoDB well. Is this a reason?", "Yes, a real one. I'd check two things: do we need joins and transactions over several objects, and who checks the form of the data? If both are fine, knowledge of the team counts a lot."]]}
+    keep="Begin with Postgres. Add a second system for a problem that you have measured."><p>More: <a href="#db-when">When to use which</a> and <a href="#db-ai">Data for AI</a>.</p></Interview> },
+]} />;
 
-  { id: "db-safe", nav: "Safety", title: "Keeping the data, and keeping it private", keep: "Never build SQL from text of a user. Give each program only the rights it needs. A backup exists only if you have restored it.", body: <>
-    <p className="lead">A search field on a website. Somebody types: <code>{"' or 1=1 --"}</code>. The code puts it into the query, and the page shows the orders of all customers. This attack is older than most programmers, and it still works every day.</p>
-    <Code>{`// Bad: the text of the user becomes part of the command
-db.query("select * from orders where coupon = '" + input + "'");
-
-// Good: the command and the value travel separately
-db.query("select * from orders where coupon = $1", [input]);`}</Code>
-    <p>With <code>$1</code>, the text can never become a command, whatever it contains. This is called a <b>parameter</b>. There is one gap: names of tables and columns cannot be parameters. If a user may choose the column for sorting, compare the wish with a fixed list in your code.</p>
-    <p>For AI products, this is even more important. If a model writes SQL for you, its text is also input from outside. Let it run with a user that can only read, only the tables that it needs, and with a time limit (<code>statement_timeout</code>).</p>
-    <h2>One database, many companies</h2>
-    <p>Most products keep the data of all their customers in the same tables, with a column <code>tenant_id</code>. One forgotten <code>where tenant_id = ...</code>, and company 1 sees the invoices of company 2. Postgres can add this condition by itself. It is called <b>row-level security</b>:</p>
+const Safe = () => <Story id="p-db-safe" screens={[
+  { h: "The problem: a search field shows all orders", need: ["inj"], next: "One database, many companies", body: <>
+    <p>Somebody types <code>{"' or 1=1 --"}</code> into a search field, and sees the orders of all customers:</p>
+    <Code>{`db.query("select * from orders where coupon = '" + input + "'");`}</Code>
+    <p>What is the repair?</p>
+    <Guess k="inj" right={2} o={[
+      ["Remove quotes and dashes from the input", <p key="1">There are other ways to write it. And Mr O&apos;Brien can&apos;t search for his name any more.</p>],
+      ["Check the length of the input", <p key="2">The attack has 11 characters.</p>],
+      ["Send the value separately, as a parameter", <p key="3">Yes: <code>{"db.query(\"… where coupon = $1\", [input])"}</code>. The text can never become a command, whatever it contains.</p>]]} />
+    <p>One gap: names of columns can&apos;t be parameters. If a user chooses the column for sorting, compare it with a fixed list. And if a model writes the SQL, its text is input from outside too: a user that can only read, few tables, and a <code>statement_timeout</code>.</p>
+  </> },
+  { h: "One database, many companies", need: ["rls"], next: "Backups", body: <>
+    <p>Most products keep all companies in the same tables, with a <code>tenant_id</code>. One forgotten condition, and company 1 sees the invoices of company 2. Postgres can add the condition itself. This is <b>row-level security</b>:</p>
     <Play id="tenant" />
-    <p>The first query has no <code>where</code>, and still returns only its own rows. The third example shows the trap: <b>the owner of the table is not limited</b>. If your application connects as the owner, the rule does nothing. Also index the column <code>tenant_id</code>, because it is now part of each query. And with a pool, always use <code>set local</code> inside a transaction. Otherwise, the next request inherits the company of the one before.</p>
-    <h2>Backups</h2>
-    <Table head={["Kind", "What it can do"]} rows={[
-      ["pg_dump", "Writes everything into a file. Simple, good for small databases. You get the state of that moment, not later"],
-      ["Base copy and the WAL", "Go back to any moment, for example to 14:59, one minute before somebody forgot the where. Hosted databases often offer this as point-in-time recovery"],
-      ["A replica", "Not a backup. A wrong delete arrives there after some milliseconds"]]} />
-    <p>Two numbers to agree on with a client: how much data may be lost (one day? five minutes?), and how long may it take until everything works again? They are called <b>RPO</b> and <b>RTO</b>. And practise the restore. In many stories about lost data there was a backup. It was empty, or nobody knew how to use it.</p>
+    <p>The third example returns the rows of all companies. Why?</p>
+    <Guess k="rls" right={0} o={[
+      ["It runs as the owner of the table, who isn't limited", <p key="1">Yes. If your application connects as the owner, the rule does nothing. Create a role for the application.</p>],
+      ["The rule is only for writing", <p key="2">The first example was a select, and it was limited.</p>],
+      ["The rule had ended with the transaction", <p key="3">The setting had. The rule belongs to the table and stays.</p>]]} />
+    <p>With a pool, always use <code>set local</code> inside a transaction. Otherwise, the next request inherits the company of the one before.</p>
   </> },
+  { h: "Backups", need: ["back"], next: "Interview", body: <>
+    <Table head={["Kind", "What it can do"]} rows={[["pg_dump", "A file with the state of one moment. Simple, for small databases"], ["Base copy and the log (WAL)", "Back to any moment, for example one minute before a mistake. Called point-in-time recovery"], ["A replica", "Takes over if the primary fails"]]} />
+    <p>At 15:00, somebody deletes all customers by mistake. Which one helps?</p>
+    <Guess k="back" right={1} o={[
+      ["The replica", <p key="1">The delete arrived there some milliseconds later. A replica isn&apos;t a backup.</p>],
+      ["The base copy and the log", <p key="2">Yes, back to 14:59. With the file of last night, everything since then would be lost.</p>],
+      ["The file from last night", <p key="3">It helps, and loses 15 hours of work.</p>]]} />
+    <p>A backup exists only if somebody has restored it. What happens otherwise: <a href="#db-deepfail">two real nights</a>.</p>
+  </> },
+  { h: "Interview", body: <Interview ask="How do you keep the data of your customers apart?" answer={<>&quot;Every table has the id of the company, and it comes from the session, never from the request. The application uses a role without special rights, and row-level security adds the condition, so that a forgotten one isn&apos;t a leak. There&apos;s an automatic test: company 1 tries to read each object of company 2. For a customer with very strict rules, I&apos;d offer an own database, and calculate what it costs to run many of them.&quot;</>}
+    more={[
+      ["What does row-level security cost?", "The condition is part of each query, so the id of the company belongs into the indexes. And debugging gets harder, because rows are missing without a message."],
+      ["Which two numbers do you agree on for backups?", "How much data may be lost, and how long the repair may take. Five minutes and one hour cost much more than one day and one day."]]}
+    keep="Parameters for values, few rights for each program, and a backup that was restored." /> },
+]} />;
 
-  { id: "db-project", nav: "Practice", title: "Look into your own database", keep: "You know a database when you can say, for a slow page, how many pages it reads and why.", body: <>
-    <p className="lead">Now with real data. Take a project that you know, best with a copy of the production database. Each of these steps finds something in most projects.</p>
-    <Todo id="dbt" items={[
-      <><b>Draw the tables</b> with their relations. Mark each fact that is stored twice. Who keeps the copy correct?</>,
-      <><b>Find foreign keys without an index.</b> The query is below.</>,
-      <><b>Find the 5 most expensive queries</b> with <code>pg_stat_statements</code>, by total time.</>,
-      <><b>Read their plans.</b> Write down pages, rows, and the estimate against reality.</>,
-      <><b>Improve one of them</b>, with one change. Note the pages before and after.</>,
-      <><b>Find a read, calculate, write</b> in the code. Can two people do it at the same time? Repair it.</>,
-      <><b>Find a loop</b> with a query inside.</>,
-      <><b>Look for a slow call</b> (payment, email, AI) inside a transaction.</>,
-      <><b>Restore a backup</b> into an empty database, and measure how long it takes.</>]} />
-    <Code file="Foreign keys without an index">{`select c.conrelid::regclass as "table", a.attname as "column", c.conname as rule
+const Project = () => <>
+  <p className="lead">Now with real data. Take a project that you know, best with a copy of the production database. Each of these steps finds something in most projects.</p>
+  <Todo id="dbt" items={[
+    <><b>Draw the tables</b> with their relations. Mark each fact that is stored twice. Who keeps the copy correct?</>,
+    <><b>Find foreign keys without an index.</b> The query is below.</>,
+    <><b>Find the 5 most expensive queries</b> with <code>pg_stat_statements</code>, by total time.</>,
+    <><b>Read their plans.</b> Write down pages, rows, and the estimate against reality.</>,
+    <><b>Improve one of them</b>, with one change. Note the pages before and after.</>,
+    <><b>Find a read, calculate, write</b> in the code. Can two people do it at the same time? Repair it.</>,
+    <><b>Find a loop</b> with a query inside.</>,
+    <><b>Look for a slow call</b> (payment, email, AI) inside a transaction.</>,
+    <><b>Restore a backup</b> into an empty database, and measure how long it takes.</>]} />
+  <Code file="Foreign keys without an index">{`select c.conrelid::regclass as "table", a.attname as "column", c.conname as rule
 from pg_constraint c
 join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
 where c.contype = 'f'
@@ -173,23 +278,25 @@ where c.contype = 'f'
     select from pg_index i
     where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1]
   );`}</Code>
-    <p>Try it in any playground of this course. Our shop has two of them.</p>
-    <h2>Say it out loud</h2>
-    <Aloud items={[
-      ["What is an index, and why not one on each column?", "A sorted copy of one or more columns, with the address of the row. With it, the database reads a few pages in place of the whole table. But each insert and update must also change the index, and it needs memory. So I create indexes for the queries that really run, and I look from time to time for unused ones."],
-      ["A query is slow. What do you do?", "First I check whether it is working or waiting. Then I look at the plan with explain analyze and buffers. I look for a step that reads much and returns little, and for estimates that are far from reality. I change one thing and compare the number of pages."],
-      ["What does a transaction protect you from, and from what not?", "It makes several changes into one step and survives a crash. At the default level of Postgres, it does not stop two transactions from reading the same value and overwriting each other. For this I use one statement with a condition, a lock on the row, or a version number."],
-      ["What is MVCC?", "Postgres writes a new version of a row and keeps the old one for those who still need it. So readers and writers do not block each other. The price is old versions, which vacuum removes. A very old open transaction prevents this, and the tables grow."],
-      ["How do you add a required column to a table with 500 million rows?", "In steps. A constant default is fast in current versions. Otherwise I add the column empty, let the code write it, fill the old rows in small portions, add the rule as not valid and validate it afterwards. All with a short lock timeout, and so that old and new code work at each step."],
-      ["When would you not use Postgres?", "When I have measured a need that it does not meet. For example analysis over billions of rows, a cache with very many small reads, or more writes than one machine can take. Until then, one system is easier to operate than two."],
-      ["Explain the N+1 problem.", "One query for a list, and one more for each row. Each is fast, but each is a trip over the network, one after the other. I load the rest with a join, or with one second query for all ids."]]} />
-    <h2>Where this comes from</h2>
-    <p>All numbers of pages in this course were measured with the shop that you used here, with Postgres 19. The scenes with two people were recorded with two connections to Postgres 16. Times depend on your computer.</p>
-    <p className="small">The statements about Postgres were checked on 24 December 2026 in the official documentation of version 16, in the copy that comes with the Linux package. The website itself could not be opened from here, so these links to the current version were not clicked. What is marked as rough or general, and the advice about pools, ladders and choosing a database, is experience that is common in the field and not a measurement.</p>
-    <ul>
-      <li>Postgres documentation: <a href="https://www.postgresql.org/docs/current/using-explain.html">using EXPLAIN</a>. If you read only one, read this</li>
-      <li><a href="https://www.postgresql.org/docs/current/indexes.html">Indexes</a>, <a href="https://www.postgresql.org/docs/current/transaction-iso.html">transaction isolation</a>, <a href="https://www.postgresql.org/docs/current/explicit-locking.html">locks</a>, <a href="https://www.postgresql.org/docs/current/routine-vacuuming.html">vacuum</a>, <a href="https://www.postgresql.org/docs/current/wal-intro.html">write-ahead log</a></li>
-      <li><a href="https://www.postgresql.org/docs/current/sql-altertable.html">ALTER TABLE</a>, <a href="https://www.postgresql.org/docs/current/sql-createindex.html">CREATE INDEX</a>, <a href="https://www.postgresql.org/docs/current/ddl-partitioning.html">partitions</a>, <a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html">row security</a>, <a href="https://www.postgresql.org/docs/current/continuous-archiving.html">point-in-time recovery</a></li>
-      <li>The database in this page is <a href="https://github.com/electric-sql/pglite">PGlite</a>, Postgres compiled for the browser, Apache licence</li></ul>
-  </> },
+  <p>Try it in any example of this course. Our shop has two of them.</p>
+  <h2>Where this comes from</h2>
+  <p>All numbers of pages were measured with the shop that you used here, with Postgres 19. The scenes with two people were recorded with two connections to Postgres 16. Times depend on your computer.</p>
+  <p className="small">The statements about Postgres were checked on 24 December 2026 in the official documentation of version 16, in the copy that comes with the Linux package. The website itself couldn&apos;t be opened from here, so these links were not clicked. Advice about pools, growing and choosing a database is common experience in the field, and no measurement.</p>
+  <ul>
+    <li>Postgres documentation: <a href="https://www.postgresql.org/docs/current/using-explain.html">using EXPLAIN</a>. If you read only one, read this</li>
+    <li><a href="https://www.postgresql.org/docs/current/indexes.html">Indexes</a>, <a href="https://www.postgresql.org/docs/current/transaction-iso.html">transaction isolation</a>, <a href="https://www.postgresql.org/docs/current/explicit-locking.html">locks</a>, <a href="https://www.postgresql.org/docs/current/routine-vacuuming.html">vacuum</a>, <a href="https://www.postgresql.org/docs/current/wal-intro.html">write-ahead log</a></li>
+    <li><a href="https://www.postgresql.org/docs/current/sql-altertable.html">ALTER TABLE</a>, <a href="https://www.postgresql.org/docs/current/sql-createindex.html">CREATE INDEX</a>, <a href="https://www.postgresql.org/docs/current/ddl-partitioning.html">partitions</a>, <a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html">row security</a>, <a href="https://www.postgresql.org/docs/current/continuous-archiving.html">point-in-time recovery</a></li>
+    <li>The database in this page is <a href="https://github.com/electric-sql/pglite">PGlite</a>, Postgres compiled for the browser, Apache licence</li></ul>
+</>;
+
+const part = (id: string, nav: string, title: string, lead: string, body: React.ReactNode): Part => ({ id, nav, title, body: <><p className="lead">{lead}</p>{body}</> });
+export const production: Part[] = [
+  part("db-slow", "Slow queries", "The site is slow. What now?", "Find the query that costs most, and repair one thing.", <Slow />),
+  part("db-offset", "Long lists", "Why page 4,501 is slow", "What OFFSET really does, and how to continue after the last row.", <Offset />),
+  part("db-change", "Changing tables", "Changing a table while people use it", "Two dangers: a lock, and old code that is still running.", <Change />),
+  part("db-conn", "Connections", "Why more connections make it slower", "What the database does with 500 connections, and what helps for functions in the cloud.", <Conn />),
+  part("db-grow", "Growing", "What to do when it gets too much", "Seven steps, from some hours of work to a new architecture.", <Grow />),
+  part("db-choose", "Which database", "Postgres, or something else?", "What each kind is made for, and when a second one is worth it.", <Choose />),
+  part("db-safe", "Safety", "Keeping the data, and keeping it private", "SQL injection, many companies in one database, and backups.", <Safe />),
+  { id: "db-project", nav: "Practice", title: "Look into your own database", keep: "You know a database when you can say, for a slow page, how many pages it reads and why.", body: <Project /> },
 ];

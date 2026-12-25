@@ -7,6 +7,9 @@ import { clearIds, clearPicks, pick, remember, save, useProgress } from "@/lib/p
 export type Option = [string, string, true?];
 export type Question = { id: string; q: ReactNode; o: Option[]; part?: string };
 
+/** Text between backticks becomes code, so that plain strings can contain it. */
+export const rich = (text: ReactNode): ReactNode => typeof text === "string" && text.includes("`") ? text.split("`").map((t, i) => (i % 2 ? <code key={i}>{t}</code> : t)) : text;
+
 /** The same order on every visit, but not the order they were written in. */
 export function mixed(id: string, n: number) {
   let h = 2166136261;
@@ -24,14 +27,14 @@ export function Ask({ id, q, o, again }: Question & { again?: boolean }) {
   useOpen(id, "question", mine === undefined ? 1 : 0);
   return (
     <div className="q" data-q={id}>
-      <p>{q}</p>
+      <p>{rich(q)}</p>
       <div className="opts">
         {mixed(id, o.length).map((i) => {
           const [text, why, right] = o[i]!;
           const show = mine !== undefined && (i === mine || right);
           return (
             <button key={i} className={show ? (right ? "good" : "wrong") : ""} disabled={mine !== undefined} onClick={() => { pick(id, i); if (again) remember(id, !!right); }}>
-              {text}{show && <span className="why">{right ? "Right. " : "Not this one. "}{why}</span>}
+              {rich(text)}{show && <span className="why">{right ? "Right. " : "Not this one. "}{rich(why)}</span>}
             </button>
           );
         })}
@@ -55,7 +58,7 @@ export function Quiz({ questions, names }: { questions: Question[]; names: Recor
   const full = answered.length === questions.length;
   return (
     <div className="panel">
-      {questions.map((q, i) => <Ask key={q.id} {...q} again q={<>{i + 1}. {q.q}</>} />)}
+      {questions.map((q, i) => <Ask key={q.id} {...q} again q={<>{i + 1}. {rich(q.q)}</>} />)}
       <div aria-live="polite">
         {!full && <p className="small">{answered.length} of {questions.length} answered</p>}
         {full && <><p className="big" id="score">{questions.length - wrong.length} of {questions.length}</p>
@@ -103,7 +106,7 @@ export function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
     <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} data-l={j ? head[j] : undefined}>{j ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table>;
 }
 export const Story = ({ children }: { children: ReactNode }) => <div className="story">{children}</div>;
-export const Aloud = ({ items }: { items: [string, string][] }) => <div>{items.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>;
+export const Aloud = ({ items }: { items: [string, string][] }) => <div>{items.map(([q, a]) => <details key={q}><summary>{rich(q)}</summary><p>{rich(a)}</p></details>)}</div>;
 
 /** Tick off work you do outside the app. */
 export function Todo({ id, items }: { id: string; items: ReactNode[] }) {

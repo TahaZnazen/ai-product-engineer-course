@@ -1,6 +1,6 @@
 import { Code, Table } from "@/components/blocks";
 import { SqlLab } from "@/components/lab";
-import { Both, Buckets, Drawing, Guess, Halve, Hunt, Interview, Reveal, Rows, Story } from "@/components/story";
+import { Both, Buckets, Drawing, Guess, Hunt, Interview, Reveal, Rows, Story } from "@/components/story";
 import type { Part } from "../types";
 import { Play } from "./bits";
 
@@ -306,30 +306,18 @@ const Indexes = () => <Story id="p-indexes" screens={[
       ["About 40", <p key="2">One page per order, if the database knew where they are. It doesn&apos;t.</p>],
       ["More than 1,000", <p key="3">Correct. Measure it on the next screen.</p>]]} />
   </> },
-  { h: "Sequential scan", need: ["seq"], next: "Faster than reading everything", body: <>
-    <p><code>explain (analyze, buffers)</code> runs a query and shows how it was executed. Run the first two examples. The number at the top is the pages read.</p>
+  { h: "Sequential scan", need: ["seq"], next: "Read it from the schema", body: <>
+    <p><code>explain (analyze, buffers)</code> runs a query and shows how it was executed. Run the first three examples. The number at the top is the pages read.</p>
     <Play id="grown" />
     <Reveal k="seq" label="Explain the result">
       <p>1,082 pages for 40 rows. Rows are stored in the order of insertion, so those of customer 42 are spread over the whole table. The database reads every page and checks every row: a <b>sequential scan</b> (Seq Scan), also called a full table scan. The cost grows linearly with the table.</p>
-      <p>The query was always written like this. With 2 pages, nobody noticed.</p></Reveal>
+      <p>The query was always written like this. With 2 pages, nobody noticed. With an <b>index</b> on the customer, it reads 42 pages. How this works is the subject of <a href="#db-index">Indexes</a>.</p></Reveal>
   </> },
-  { h: "Binary search in sorted data", need: ["halve"], next: "Create an index", body: <>
-    <p>If the data were sorted by customer, you could search like in a dictionary. Find customer 93 in 128 sorted pages. For simplicity, page n ends with customer n.</p>
-    <Halve k="halve" pages={128} page={93} />
-    <p>Each step halves the rest: 7 steps for 128 pages, 20 for a million. This is O(log n) in place of O(n). A database index is a <b>B-tree</b>, where each page points to hundreds of others, so it needs only 3 or 4 levels for many millions of rows.</p>
-  </> },
-  { h: "Create an index", need: ["idx"], next: "What does it cost?", body: <>
-    <p>An <b>index</b> is a separate, sorted structure with the values of one or more columns and the address of each row. Run the third example.</p>
-    <Play id="grown" />
-    <Reveal k="idx" label="Explain the result">
-      <p>From 1,082 pages to 42: 2 pages of the index to find the addresses, and 40 pages of the table, because each order is on a different page. The application code doesn&apos;t change.</p></Reveal>
-  </> },
-  { h: "The cost of an index", need: ["cost"], next: "Which indexes do you need?", body: <>
-    <p>This index has 175 pages, about 16% of the table. So why not index every column? Assume a table with 8 indexes and a new order.</p>
-    <Guess k="cost" right={2} o={[
-      ["No extra cost", <p key="1">The indexes have to stay complete and sorted, or they would return wrong results.</p>],
-      ["Reads get slower", <p key="2">Reads are hardly affected. Think about the insert.</p>],
-      ["Slower inserts", <p key="3">Correct. Each insert writes to nine structures: the table and 8 indexes. This is <b>write amplification</b>. Unused indexes also take memory from the cache and slow down vacuum and backups.</p>]]} />
+  { h: "Read it from the schema", need: ["hunt"], next: "Which indexes do you need?", body: <>
+    <p>You don&apos;t have to wait until it&apos;s slow. A schema shows where an index will be missing. Primary keys and unique columns have one, foreign keys don&apos;t. Find the three columns that need one:</p>
+    <Hunt k="hunt" name="schema.sql" rows={[["create table customers (id int primary key, email text not null unique);"], ["create table orders (id int primary key,"], ["  customer_id int not null references customers,"], ["  note text);"], ["create table order_items (order_id int references orders,"], ["  product_id int not null references products,"], ["  primary key (order_id, product_id));"], ["create table comments (id int primary key,"], ["  order_id int not null references orders, body text);"]]}
+      bad={{ "2.0": "All orders of a customer, and the check when a customer is deleted. Best together with the date: (customer_id, created_at).", "5.0": "The primary key begins with order_id, so it doesn't help for \"which orders contain this product?\".", "8.0": "The comments of an order are read on every page of an order." }}
+      fine="This one has an index already, or nobody searches for it. order_items is found by order_id through the first column of its primary key." />
   </> },
   { h: "Decide", need: ["which"], next: "Interview", body: <>
     <Buckets k="which" groups={["Index", "No index"]} items={[
@@ -341,13 +329,12 @@ const Indexes = () => <Story id="p-indexes" screens={[
       { t: <>Orders of a customer, newest first, 20 per page</>, a: 0, why: "One index on (customer_id, created_at) finds the rows and returns them already sorted." }]} />
     <p>More on this: <a href="#db-index">the structure of a B-tree</a>, <a href="#db-unused">why an index is ignored</a> and <a href="#db-pair">indexes on several columns</a>.</p>
   </> },
-  { h: "Interview", body: <Interview ask="A query got slow as the table grew. What do you do?" answer={<>&quot;I run explain analyze with buffers and look for a sequential scan that reads many rows and returns few. If the filter is selective, I create an index on the filter columns, equality columns first, then the sort column. In production I create it concurrently, so writes aren&apos;t blocked. Then I compare the number of pages before and after.&quot;</>}
+  { h: "Interview", body: <Interview ask="Which indexes do you create together with a new schema?" answer={<>&quot;Few, and on purpose. Primary keys and unique constraints bring their own. I add one for each foreign key that is searched or whose parent can be deleted. Then I take the three or four most frequent queries, and check that each finds its rows and its order in one index. Everything else waits until a measurement shows it, because each index makes every write slower.&quot;</>}
     more={[
-      ["The index exists, but the planner ignores it. Why?", "The condition matches too many rows, a function or cast is applied to the column, the query doesn't filter on the first column of the index, or the statistics are old. I check the estimated against the actual rows in the plan."],
-      ["What is a covering index?", "An index that contains all columns the query needs, so the database can answer from the index alone. In Postgres I add them with include. It works best on tables that are vacuumed regularly."],
-      ["How do you find indexes that can be removed?", "pg_stat_user_indexes counts the scans per index. I look at a long period and at all replicas, and I keep those that enforce constraints."],
+      ["How do you notice later that one is missing?", "In the statistics of the queries, by total time, and in plans that read many rows and return few. With test data in a realistic amount, I see it before the release."],
+      ["The table has 8 indexes. Is this too many?", "Each insert writes to nine structures. I look at which ones are used, in pg_stat_user_indexes, over a long period and on all replicas. Those that enforce a constraint stay."],
       ["When does an index not help at all?", "For queries that read most of the table, such as totals over all orders. There I use pre-aggregated tables, a replica, or a column store."]]}
-    keep="Without an index, cost grows with the table. With one, it grows with the result. Every write pays for it." /> },
+    keep="Without an index, cost grows with the table. Look for foreign keys and frequent queries before it happens." /> },
 ]} />;
 
 const Review = () => <Story id="p-review" screens={[
@@ -436,7 +423,7 @@ export const tables: Part[] = [
   part("db-twice", "Normalization", "Normalization, snapshots and denormalization", "When storing a value twice is a bug, when it's required, and when it's a deliberate trade-off.", <Normal />),
   part("db-totals", "Join fan-out", "Join fan-out: why reports show too much", "A common bug in analytics: the query runs, the numbers look plausible, and they are wrong.", <FanOut />),
   part("db-strict", "Constraints", "Constraints and schema anti-patterns", "Which rules belong in the database, and two designs that make rules impossible.", <Constraints />),
-  part("db-years", "Missing indexes", "Missing indexes: slow as the data grows", "How the cost of a query depends on the table size, what an index changes, and what it costs.", <Indexes />),
+  part("db-years", "Missing indexes", "Missing indexes: slow as the data grows", "How the cost of a query depends on the table size, and how to see in a schema which index will be missing.", <Indexes />),
   part("db-review", "Schema review", "Schema review", "Find the design problems in an existing schema, prioritise them, and fix them.", <Review />),
   part("db-vet", "From requirements", "From requirements to a schema", "The complete process, from a written brief to tested tables, as in a design interview.", <FromBrief />),
 ];

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { mixed, type Question } from "@/components/blocks";
+import { mixed, rich, type Question } from "@/components/blocks";
 import { areas, byId, pool, type Area } from "@/content/quiz/pool";
 import { NOIDEA, questionsOf, resultOf, type Result } from "@/lib/level";
 import { clearPicks, pick, remember, today, useProgress, type Progress } from "@/lib/progress";
@@ -13,9 +13,9 @@ export function dueNow(p: Progress, day = today()) {
 
 /** One question with its answers. After the choice, the reasons appear. */
 function One({ q, mine, onChoose, noIdea }: { q: Question; mine?: number; onChoose: (i: number) => void; noIdea?: boolean }) {
-  return <div className="q" data-one={q.id}><p><b>{q.q}</b></p>
+  return <div className="q" data-one={q.id}><p><b>{rich(q.q)}</b></p>
     <div className="opts">{mixed(`again.${q.id}`, q.o.length).map((i) => { const [text, why, right] = q.o[i]!, show = mine !== undefined && (i === mine || right); return (
-      <button key={i} className={show ? (right ? "good" : "wrong") : ""} disabled={mine !== undefined} onClick={() => onChoose(i)}>{text}{show && <span className="why">{right ? "Right. " : "Not this one. "}{why}</span>}</button>); })}
+      <button key={i} className={show ? (right ? "good" : "wrong") : ""} disabled={mine !== undefined} onClick={() => onChoose(i)}>{rich(text)}{show && <span className="why">{right ? "Right. " : "Not this one. "}{rich(why)}</span>}</button>); })}
       {noIdea && mine === undefined && <button onClick={() => onChoose(NOIDEA)}>I don&apos;t know</button>}</div>
   </div>;
 }

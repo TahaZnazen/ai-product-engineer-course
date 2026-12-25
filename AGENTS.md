@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4`, `key`, `l5`, `l5b`, `l5p`, `l6`, `l6b`, `l6p`, `l7`, `l7b`, `l7p`, `quizzes`, `review`, `deep`, `deep2`, `deep3`, `deep4` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db1b`, `db1p`, `db2`, `db2p`, `db3`, `db3p`, `db4`, `db5`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4`, `key`, `l5`, `l5b`, `l5p`, `l6`, `l6b`, `l6p`, `l7`, `l7b`, `l7p`, `quizzes`, `review`, `deep`, `deep2`, `deep3`, `deep4` and `misc`. About six can run at the same time, `fe4` better alone.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -76,7 +76,7 @@ Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `d
 - A real Postgres (PGlite) runs in the page. `npm run pg` copies it to `public/pg`, which is generated and not in git. `lib/pg/engine.ts` is used by the page and by the tests.
 - `seed.ts`: the practice shop, the same data every time. **If you change it, all numbers of pages in the text change.** `playgrounds.ts`: every example in the text, with the numbers that the text mentions. `labs.ts`: the SQL exercises. `tests/sql.test.ts` runs all of it.
 - Never write a number of pages in the text that is not measured there. PGlite has one connection, so scenes with two people are recorded with a real server (`Sessions`).
-- `tables.tsx` has parts in steps, the form for all new parts: see "Parts in steps" in `docs/writing-lessons.md`. `components/story.tsx` has the building blocks: `Story` (the steps), `Guess`, `Buckets`, `Hunt`, `Both`, `Reveal`, `Interview`. The other sections are older and have long pages.
+- All parts have steps: see "Parts in steps" in `docs/writing-lessons.md`. `components/story.tsx` has the building blocks: `Story` (the steps), `Guess`, `Buckets`, `Hunt`, `Both`, `Halve`, `Reveal`, `Interview`. The two practice parts (`db-project`, `db-yours`) are normal pages.
 - The section "Choose and design" is about decisions, not queries. `designs.ts`: the four systems, with exactly one choice that works for each decision, and tables that the tests create. `components/design.tsx`: its widgets.
 - A host needs `wasm-unsafe-eval` in its security policy, if it has one.
 - Courses are listed in `courses` in `components/course.tsx`.
@@ -113,6 +113,7 @@ Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `d
 - Do not use `eval` or `new Function` in the app. Strict hosts block them. The worker gets its code through a blob.
 - Progress lives in localStorage under `course-v1`, keyed by part, question and exercise ids. If you rename an id, learners lose that progress.
 - Answers are mixed on screen, so the right one can stay first in the source. Never write "the first answer" in an explanation. This is also true for `Guess`. Only a series of numbers keeps its order, with `inOrder`.
+- One home for each topic: before you explain something, look for the part that has it, write one sentence and link to it. In plain strings (quiz, follow-up questions), text between backticks becomes code.
 - Links between parts are plain hashes (`#l2-schema`). There is no router.
 - In JSX, a string prop that contains `\"` breaks the build. Use `q={"..."}`.
 

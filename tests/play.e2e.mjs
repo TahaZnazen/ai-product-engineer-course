@@ -148,6 +148,10 @@ async function front() {
   if (listed !== total) errors.push(`the course pages list ${listed} parts, the front page says ${total}`);
   await p.click(".courses li:nth-child(3) >> text=Start");
   await arrived(p, "db-why");
+  // The part has steps. Somebody who reached the last one can finish it.
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem("course-v1") ?? "{}"); s.picks = { ...s.picks, "dbw.p-db-why.end": 1 }; localStorage.setItem("course-v1", JSON.stringify(s)); });
+  await p.reload();
+  await arrived(p, "db-why");
   await p.click(".turn .go");
   await arrived(p, "db-tables");
   await p.click("header a:text-is('Databases')");
@@ -185,7 +189,7 @@ async function front() {
 /** A part with something open: the link goes on, and the part is not marked. An earlier mark stays. */
 async function unfinished() {
   const p = await open();
-  for (const [id, want] of [["be-wire", "steps are open"], ["l1-quiz", "10 questions are open"], ["db-shop", "5 decisions are open"], ["wa-test", "20 questions are open"]]) {
+  for (const [id, want] of [["be-wire", "steps are open"], ["l1-quiz", "10 questions are open"], ["db-shop", "steps are open"], ["wa-test", "20 questions are open"]]) {
     await p.goto(`${base}#${id}`);
     await arrived(p, id);
     if (!(await left(p)).includes(want)) errors.push(`${id}: the line at the end says "${await left(p)}", expected "${want}"`);
@@ -266,7 +270,12 @@ const trackSections = {
   deep3: () => Promise.all(deep.slice(0, 6).map((id) => story(id, 1))),
   deep4: () => Promise.all(deep.slice(6).map((id) => story(id, 1))),
   quizzes: () => Promise.all(["be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "fe-paint", "fe-render", "fe-vitals", "fe-search", "sd-method", "sd-short", "db-gym"].map((id) => lesson(id, (x) => x.includes("-quiz")))),
-  db1: () => lesson("db-why"),
+  // Each part loads its own Postgres, so only four of them run at the same time.
+  db1: () => some(databases.slice(0, 7), 0),
+  db1b: () => some(databases.slice(7, 12), 0),
+  db1p: () => some(databases.slice(0, 12), 1),
+  db2p: () => some(databases.slice(12, 24), 1),
+  db3p: () => some(databases.slice(24), 1),
   stories1: () => Promise.all(stories.slice(0, 4).map((id) => story(id, 0))),
   stories2: () => Promise.all(stories.slice(4).map((id) => story(id, 0))),
   stories3: () => Promise.all(stories.map((id) => story(id, 1))),
@@ -337,15 +346,17 @@ const trackSections = {
   l6: () => Promise.all([...lesson6.slice(0, 4).map((id) => story(id, 0)), lesson("l6-why", (id) => /quiz|project/.test(id))]),
   l6b: () => Promise.all(lesson6.slice(4).map((id) => story(id, 0))),
   l6p: () => Promise.all(lesson6.map((id) => story(id, 1))),
-  db2: () => lesson("db-pages"),
-  db3: () => lesson("db-slow"),
+  db2: () => some(databases.slice(12, 17), 0),
+  db3: () => Promise.all([some(databases.slice(17, 24), 0), lesson("db-slow", (id) => /project|quiz/.test(id))]),
+  db5: () => some(databases.slice(24), 0),
   async db4() {
-    await lesson("db-ask");
+    await Promise.all(["db-why", "db-pages", "db-ask"].map((first) => lesson(first, (id) => /yours|quiz/.test(id))));
     const p = await open();
-    const at = async (id, widget) => { await p.goto(`${base}#${id}`); await p.waitForSelector(`[data-play=${widget}]`); };
+    // Opens a part at the step that has the widget.
+    const at = async (id, widget, step = 0) => { await p.goto(`${base}#${id}`); await p.waitForSelector("[data-walk]"); await p.evaluate(([k, n]) => { const s = JSON.parse(localStorage.getItem("course-v1") ?? "{}"); s.picks = { ...s.picks, [k]: n }; localStorage.setItem("course-v1", JSON.stringify(s)); }, [`dbw.p-${id}.step`, step]); await p.reload(); await p.waitForSelector(`[data-play=${widget}]`); };
     const says = async (widget, want) => { const got = (await p.innerText(`[data-play=${widget}]`)).replace(/\s+/g, " "); if (!got.includes(want)) errors.push(`${widget}: "${got}", expected "${want}"`); };
     const press = (widget, ...names) => names.reduce((x, n) => x.then(() => p.click(`[data-play=${widget}] button:text-is("${n}")`)), Promise.resolve());
-    await at("db-ask", "load");
+    await at("db-ask", "load", 2);
     await says("load", "255 requests in a second");
     await at("db-cached", "cache");
     const [view, change, wait] = ["A customer opens the page", "The shop changes the price", "30 seconds pass"];
@@ -410,6 +421,12 @@ const trackSections = {
 };
 
 /** Every part in steps, on a computer and on a phone: each choice is pressed, and the reader can go on only after that. */
+const databases = ["db-why", "db-tables", "db-read", "db-join", "db-group", "db-write", "db-model", "db-pages", "db-index", "db-unused", "db-pair", "db-plan", "db-loops", "db-tx", "db-iso", "db-locks", "db-versions",
+  "db-slow", "db-offset", "db-change", "db-conn", "db-grow", "db-choose", "db-safe", "db-ask", "db-when", "db-shape", "db-cached", "db-fresh", "db-sync", "db-ai", "db-shop", "db-chat", "db-booking", "db-assistant"];
+async function some(ids, i) {
+  const list = [...ids];
+  await Promise.all([1, 2, 3, 4].map(async () => { for (let id; (id = list.shift());) await story(id, i); }));
+}
 const stories = ["db-gym", "db-leave", "db-twice", "db-totals", "db-strict", "db-years", "db-review", "db-vet"];
 const backend = ["be-wire", "be-address", "be-trust", "be-login", "be-mine", "be-twice", "be-wait", "be-down"];
 const performance = ["be-latency", "be-loop", "be-limits", "be-races", "be-pools", "be-caching", "be-ratelimit", "be-scaling"];
@@ -486,6 +503,11 @@ async function story(id, i) {
     if (await p.locator(".screen [data-waiting]").count()) await p.fill("#waiting", "30");
     for (const x of await p.$$(".screen [data-design]")) await designer(p, x);
     for (const x of await p.$$(".screen [data-reveal] button")) await x.click();
+    for (const el of await p.$$(".screen [data-play]:has(.sessions)")) for (const b of (await el.$$(":scope > .row:first-child button")).slice(0, 9)) {
+      await b.click();
+      for (let k = 0; await el.$("button.go:not([disabled])") && k < 9; k++) await (await el.$("button.go")).click();
+      await wide("a session");
+    }
     if (!i) for (const el of await p.$$(".screen [data-sql]")) await sql(p, el);
     if (!i) for (const el of await p.$$(".screen [data-lab]")) await lab(p, el);
     for (const x of await p.$$(".screen [data-explain]")) { await (await x.$("textarea")).fill("This is my own way to say it."); await (await x.$("button")).click(); await x.waitForSelector(".says"); }

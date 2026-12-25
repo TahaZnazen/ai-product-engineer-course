@@ -55,3 +55,6 @@ test("every area has questions of each level, and all of them exist", () => {
     for (const round of [0, 1, 2]) expect(new Set(questionsOf(a, () => true, round)).size, a.id).toBe(4);
   }
 });
+test("backticks come in pairs", () => {
+  for (const q of newer) for (const t of [q.q as string, ...q.o.flatMap((o) => [o[0], o[1]])]) expect(t.split("`").length % 2, t).toBe(1);
+});
