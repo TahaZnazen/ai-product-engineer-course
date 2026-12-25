@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { Rows, useMine } from "@/components/story";
+import { payments, type Payment } from "@/content/backend/payments";
 import { classes, gym, reasons, type Booking, type Req, type Res, type Setup } from "@/content/backend/server";
 
 const nameOf = (id: number) => classes.find((c) => c.id === id)?.name ?? String(id);
@@ -49,30 +50,26 @@ export function Tour({ k, lines }: { k: string; lines: [line: string, about: str
   </div>;
 }
 
-/** The phone sends a booking, and something gets lost in the tunnel. */
-export function Tunnel({ k, keys }: { k: string; keys?: boolean }) {
+/** A payment request, and what the client and the database know after each kind of failure. */
+export function Tunnel({ k, keys = false }: { k: string; keys?: boolean }) {
   const { done } = useMine(k);
-  const server = useRef(gym({ keys }));
-  const [phone, say] = useState("Sara presses Book.");
-  const [rows, setRows] = useState<Booking[]>([]);
-  const [tries, set] = useState(0);
-  const [lost, setLost] = useState<string>();
-  const seen = useRef(false); // the accident that matters: the answer got lost
-  const send = (where: "request" | "answer" | "nothing") => {
-    if (where !== "request") server.current.send({ method: "POST", path: "/bookings", as: "Sara", key: "a91f", body: "{\"class_id\": 10}" });
-    setRows(server.current.bookings().filter((b) => b.id > 8));
-    say(where === "nothing" ? "Booked! See you on Monday." : "... no answer. Try again?");
-    set(tries + 1);
-    setLost(where);
-    if (where === "answer") seen.current = true;
-    if (where === "nothing" && seen.current) done();
+  const server = useRef(payments(keys));
+  const [log, set] = useState<string[]>([]);
+  const [rows, setRows] = useState<Payment[]>([]);
+  const seen = useRef(false); // the case that matters: the response got lost
+  const send = (lost: "request" | "response" | "nothing") => {
+    const r = lost === "request" ? undefined : server.current.post("5f0c...");
+    setRows(server.current.rows());
+    set([...log, lost === "nothing" ? `201 Created, payment ${r!.id}` : "timeout"]);
+    if (lost === "response") seen.current = true;
+    if (lost === "nothing" && seen.current) done();
   };
-  const again = () => { server.current = gym({ keys }); say("Sara presses Book."); setRows([]); set(0); setLost(undefined); };
+  const again = () => { server.current = payments(keys); setRows([]); set([]); };
   return <div className="panel" data-tunnel>
-    <div className="cols"><div><h3>What Sara sees</h3><p className="lead" aria-live="polite">{phone}</p>{keys && <p className="small mono">Idempotency-Key: a91f</p>}</div>
-      <List rows={rows} name="new bookings in the gym" /></div>
-    <div className="row"><button onClick={() => send("request")}>Send, but the request gets lost</button><button onClick={() => send("answer")}>Send, but the answer gets lost</button><button className="go" onClick={() => send("nothing")}>Send, all goes well</button></div>
-    {tries > 0 && <div className="row"><span className="small">{tries} {tries === 1 ? "try" : "tries"}{lost === "answer" && !keys && ". Look at the list: the gym has it."}</span><button onClick={again}>Start over</button></div>}
+    <div className="cols"><div><h3>What the client knows</h3>{log.length === 0 ? <p>Nothing sent yet.</p> : <ol aria-live="polite" className="mono">{log.map((l, i) => <li key={i} className={l === "timeout" ? "bad" : "fine"}>{l}</li>)}</ol>}</div>
+      <div><h3>What the database contains</h3><Rows name="payments" head={["id", "amount"]} rows={rows.length ? rows.map((p) => [p.id, p.amount]) : [["", ""]]} /></div></div>
+    <div className="row"><button onClick={() => send("request")}>Request gets lost</button><button onClick={() => send("response")}>Response gets lost</button><button className="go" onClick={() => send("nothing")}>Success</button>{log.length > 0 && <button onClick={again}>Reset</button>}</div>
+    <p className="small">Each button is one attempt for the same €120 payment{keys ? ", with the same idempotency key" : ""}.</p>
   </div>;
 }
 

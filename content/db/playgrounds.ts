@@ -224,4 +224,38 @@ vacuum analyze first_month; vacuum analyze five_years;`, examples: [
     { name: "With an index", sql: `create index on five_years (member_id);\n\n${X}select * from five_years where member_id = 42;`, pages: [42], shows: ["five_years_member_id_idx"] },
     { name: "What the index weighs", sql: "create index on five_years (member_id);\nselect relname as name, relpages as pages from pg_class where relname in ('five_years', 'five_years_member_id_idx') order by relpages desc;", shows: ["five_years 1082", "five_years_member_id_idx 175"] },
   ] },
+  idem: { setup: `create table idempotency_keys (
+  user_id int not null, key text not null,
+  request_hash text not null,
+  status text not null default 'pending' check (status in ('pending', 'done')),
+  response jsonb,
+  created_at timestamptz not null default now(),
+  primary key (user_id, key)
+);`, examples: [
+    { name: "Two requests, one key", sql: `-- primary key (user_id, key) is the unique constraint.
+-- Request A
+insert into idempotency_keys (user_id, key, request_hash)
+values (42, '5f0c', 'hash-1')
+on conflict do nothing returning key;
+
+-- Request B, same key
+insert into idempotency_keys (user_id, key, request_hash)
+values (42, '5f0c', 'hash-1')
+on conflict do nothing returning key; -- no row: don't charge`, none: true },
+    { name: "Still running", sql: `insert into idempotency_keys (user_id, key, request_hash) values (42, '5f0c', 'hash-1');
+
+-- A retry arrives while the first request is still charging
+select status, response from idempotency_keys
+where user_id = 42 and key = '5f0c';`, shows: ["pending"] },
+    { name: "Finished", sql: `insert into idempotency_keys (user_id, key, request_hash) values (42, '5f0c', 'hash-1');
+
+-- The first request is done and stores its response
+update idempotency_keys
+set status = 'done', response = '{"payment": 1, "amount": 12000}'
+where user_id = 42 and key = '5f0c';
+
+-- A retry gets this
+select status, response from idempotency_keys
+where user_id = 42 and key = '5f0c';`, shows: ["done"] },
+  ] },
 };

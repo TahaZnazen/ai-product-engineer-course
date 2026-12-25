@@ -53,14 +53,14 @@ Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `d
 - A real Postgres (PGlite) runs in the page. `npm run pg` copies it to `public/pg`, which is generated and not in git. `lib/pg/engine.ts` is used by the page and by the tests.
 - `seed.ts`: the practice shop, the same data every time. **If you change it, all numbers of pages in the text change.** `playgrounds.ts`: every example in the text, with the numbers that the text mentions. `labs.ts`: the SQL exercises. `tests/sql.test.ts` runs all of it.
 - Never write a number of pages in the text that is not measured there. PGlite has one connection, so scenes with two people are recorded with a real server (`Sessions`).
-- `tables.tsx` is the way the owner wants to be taught. `components/story.tsx` has the parts for it: `Story`, `Guess`, `Buckets`, `Hunt`, `Both`, `Reveal`, `Explain`. New parts should look like this. Read "Parts told as a story" in `docs/writing-lessons.md` first. The first story is in `components/gym.tsx`.
+- `tables.tsx` is told as a story, a form that the owner no longer wants. See `docs/writing-lessons.md`. `components/story.tsx` has the parts for it: `Story`, `Guess`, `Buckets`, `Hunt`, `Both`, `Reveal`, `Explain`. The first story is in `components/gym.tsx`.
 - The section "Choose and design" is about decisions, not queries. `designs.ts`: the four systems, with exactly one choice that works for each decision, and tables that the tests create. `components/design.tsx`: its widgets.
 - A host needs `wasm-unsafe-eval` in its security policy, if it has one.
 - Courses are listed in `courses` in `components/course.tsx`. The next ones are named in `planned` there.
 
 ## The track "Backend"
 
-`content/backend/`: `course.ts` has the sections and the list `later` of what is not written yet, `request.tsx` the first section. Only stories, with the same people as in the database stories. Ids start with `be-`.
+`content/backend/`: `course.ts` has the sections and the list `later` of what is not written yet, `request.tsx` the first section. Told as stories, except `idempotency.tsx`, which is the sample for a more professional form. Ids start with `be-`.
 
 - `server.ts` is Lina's server. It runs in the page: the widget `Send` in `components/backend.tsx` sends it real letters that the reader can change. Its mistakes and repairs are switches (`Setup`). If a story says what the server does, `tests/backend.test.ts` has to check it.
 

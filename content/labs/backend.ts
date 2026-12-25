@@ -96,14 +96,14 @@ export async function cancelBooking(user: User | null, id: number, db: Db): Prom
     ],
   },
   "be-key": {
-    title: "pay only once",
+    title: "an idempotent payment endpoint",
     start: `type Receipt = { receipt: string; cents: number };
 type Store = { get(key: string): Promise<{ cents: number; answer: Receipt } | undefined>; set(key: string, value: { cents: number; answer: Receipt }): Promise<void> };
 
-// The phone sends the same key each time it tries the same payment again.
-//   a new key:                      charge, remember the answer, return it
-//   a key you know, same amount:    return the old answer, and don't charge
-//   a key you know, other amount:   throw an Error. Somebody mixed something up.
+// The client reuses the key for every retry of the same payment.
+//   unknown key:                 charge, store the response under the key, return it
+//   known key, same amount:      return the stored response, don't charge
+//   known key, other amount:     throw an Error, it's a bug in the client
 export async function pay(key: string, cents: number, store: Store, charge: (cents: number) => Promise<Receipt>): Promise<Receipt> {
   return charge(cents);
 }
@@ -132,11 +132,11 @@ export async function pay(key: string, cents: number, store: Store, charge: (cen
   return answer;
 }`,
     tests: [
-      { name: "the first try pays", run: async (m) => { const t = till(); same([await fn(m, "pay")("a", 1200, t.store, t.charge), t.paid], [{ receipt: "R1", cents: 1200 }, [1200]], "Receipt and payments"); } },
-      { name: "the second try gives the same receipt and doesn't pay", run: async (m) => { const t = till(); await fn(m, "pay")("a", 1200, t.store, t.charge); same([await fn(m, "pay")("a", 1200, t.store, t.charge), t.paid], [{ receipt: "R1", cents: 1200 }, [1200]], "Receipt and payments"); } },
-      { name: "another key is another payment, even for the same amount", run: async (m) => { const t = till(); await fn(m, "pay")("a", 1200, t.store, t.charge); await fn(m, "pay")("b", 1200, t.store, t.charge); same(t.paid, [1200, 1200], "Payments"); } },
-      { name: "the same key with another amount is an error, and nothing is paid", run: async (m) => { const t = till(); await fn(m, "pay")("a", 1200, t.store, t.charge); const e = await fn(m, "pay")("a", 9900, t.store, t.charge).then(() => "no error", () => "error"); same([e, t.paid], ["error", [1200]], "Result and payments"); } },
-      { name: "a refused card can be tried again with the same key", run: async (m) => { const t = till(); let first = true; const charge = async (c: number) => { if (first) { first = false; throw new Error("card refused"); } return t.charge(c); }; await fn(m, "pay")("a", 1200, t.store, charge).catch(() => {}); same(await fn(m, "pay")("a", 1200, t.store, charge), { receipt: "R1", cents: 1200 }, "The second try"); } },
+      { name: "a new key charges the card", run: async (m) => { const t = till(); same([await fn(m, "pay")("a", 1200, t.store, t.charge), t.paid], [{ receipt: "R1", cents: 1200 }, [1200]], "Receipt and payments"); } },
+      { name: "a retry returns the same receipt and doesn't charge", run: async (m) => { const t = till(); await fn(m, "pay")("a", 1200, t.store, t.charge); same([await fn(m, "pay")("a", 1200, t.store, t.charge), t.paid], [{ receipt: "R1", cents: 1200 }, [1200]], "Receipt and payments"); } },
+      { name: "a different key is a different payment, even for the same amount", run: async (m) => { const t = till(); await fn(m, "pay")("a", 1200, t.store, t.charge); await fn(m, "pay")("b", 1200, t.store, t.charge); same(t.paid, [1200, 1200], "Payments"); } },
+      { name: "a known key with another amount is an error, and nothing is charged", run: async (m) => { const t = till(); await fn(m, "pay")("a", 1200, t.store, t.charge); const e = await fn(m, "pay")("a", 9900, t.store, t.charge).then(() => "no error", () => "error"); same([e, t.paid], ["error", [1200]], "Result and payments"); } },
+      { name: "a failed charge isn't stored, so it can be retried with the same key", run: async (m) => { const t = till(); let first = true; const charge = async (c: number) => { if (first) { first = false; throw new Error("card refused"); } return t.charge(c); }; await fn(m, "pay")("a", 1200, t.store, charge).catch(() => {}); same(await fn(m, "pay")("a", 1200, t.store, charge), { receipt: "R1", cents: 1200 }, "The second try"); } },
     ],
   },
   "be-again": {

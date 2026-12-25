@@ -33,7 +33,11 @@ Three code exercises per lesson. Each is a function the reader will really use a
 
 ## Parts told as a story
 
-The owner tried this form and wants it for new parts. `content/db/tables.tsx` is the model. Older parts will follow.
+**Do not write new parts like this.** The owner tried it and found it too childish: characters and comparisons hide the terms that an engineer needs at work and in an interview. The parts in `content/db/tables.tsx` and `content/backend/request.tsx` still have this form.
+
+The form being tried now is `content/backend/idempotency.tsx`: the proper term from the first line with one plain sentence that explains it, real systems as examples, the options with when to use each, what fails in production, and at the end an interview question, a strong answer and the follow-up questions. The steps, the predictions, the simulations and the exercises stay. Ask the owner about it before you convert other parts.
+
+The old form:
 
 - One story runs through the whole section, with people who have names and small, real problems.
 - One idea on each screen, and 5 to 10 screens in a part.

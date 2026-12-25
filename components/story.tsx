@@ -29,8 +29,8 @@ export function Story({ id, screens }: { id: string; screens: Screen[] }) {
     <h2 ref={title} tabIndex={-1}>{s.h}</h2>
     <div key={n} className="screen">{s.body}</div>
     <div className="row"><button disabled={n === 0} onClick={() => move(n - 1)}>Back</button>
-      {n < screens.length - 1 ? <button className="go" data-next disabled={!ok} onClick={() => move(n + 1)}>{s.next ?? "Go on"}</button> : <button data-again onClick={() => { moved.current = true; clearPicks(`dbw.${id}.`); }}>Start the story again</button>}
-      {!ok && <span className="small">Have a go first.</span>}</div>
+      {n < screens.length - 1 ? <button className="go" data-next disabled={!ok} onClick={() => move(n + 1)}>{s.next ?? "Go on"}</button> : <button data-again onClick={() => { moved.current = true; clearPicks(`dbw.${id}.`); }}>Start again</button>}
+      {!ok && <span className="small">Try it first.</span>}</div>
   </div></Id.Provider>;
 }
 
@@ -65,7 +65,7 @@ export function Buckets({ k, groups = [], items }: { k: string; groups?: string[
   const choose = (i: number, j: number) => { pick(`${key}.${i}`, j); if (mine.every((m, n) => n === i || m !== undefined)) done(); };
   return <div data-buckets>{items.map((it, i) => { const g = it.g ?? groups; return (
     <div className="q" key={i}><div>{it.t}</div><div className="row">{g.map((x, j) => <button key={x} aria-pressed={mine[i] === j} onClick={() => choose(i, j)}>{x}</button>)}</div>
-      <div aria-live="polite">{mine[i] !== undefined && <><b className={mine[i] === it.a ? "fine" : ""}>{mine[i] === it.a ? "Same here." : `I'd say "${g[it.a]}".`}</b> {it.why}</>}</div></div>); })}</div>;
+      <div aria-live="polite">{mine[i] !== undefined && <><b className={mine[i] === it.a ? "fine" : ""}>{mine[i] === it.a ? "Correct." : `I'd say "${g[it.a]}".`}</b> {it.why}</>}</div></div>); })}</div>;
 }
 
 /** Find the trouble by pressing on it. `bad` has the reason for each cell, under "row.column". */

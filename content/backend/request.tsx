@@ -1,8 +1,9 @@
-import { Later, Hashes, Send, Speed, Tour, Tunnel, Waiting } from "@/components/backend";
+import { Later, Hashes, Send, Speed, Tour, Waiting } from "@/components/backend";
 import { Code } from "@/components/blocks";
 import { Lab } from "@/components/lab";
 import { Buckets, Explain, Guess, Hunt, Keep, Reveal, Rows, Story } from "@/components/story";
 import type { Part } from "../types";
+import { Idempotency } from "./idempotency";
 
 /* Told as stories, see "Parts told as a story" in docs/writing-lessons.md. The answers in <Send> come from server.ts. */
 const BOOK = "{\n  \"class_id\": 10\n}";
@@ -253,54 +254,6 @@ const Mine = () => <Story id="mine" screens={[
   </> },
 ]} />;
 
-const Twice = () => <Story id="again" screens={[
-  { h: "In the tunnel", need: ["press"], next: "Look at both sides", body: <>
-    <p>The little wheel turns, and turns. No signal. Sara has paid with one click, or perhaps she hasn&apos;t. After ten seconds the page says: &quot;Something went wrong.&quot;</p>
-    <p>You&apos;re Sara. What do you do?</p>
-    <Guess k="press" o={[
-      ["Press again", <p key="1">Of course. So does everybody.</p>],
-      ["Wait and check my bookings", <p key="2">You&apos;re a careful person. Most people press again, and some of them press five times.</p>]]} />
-  </> },
-  { h: "Two very different accidents", need: ["see", "see2"], next: "Which ones are dangerous?", body: <>
-    <p>A letter can get lost on the way there, or the answer can get lost on the way back. Lose each of them once, compare what Sara sees with what the gym has, and then let it work.</p>
-    <Tunnel k="see" />
-    <Reveal k="see2" label="What's the problem?">
-      <p>On Sara&apos;s side, both accidents look exactly the same: no answer. In one case nothing happened. In the other one she already has a booking, and pressing again gives her a second one, with a second payment. Her phone has no way to find out which one it was.</p></Reveal>
-  </> },
-  { h: "Is it bad to do it twice?", need: ["safe"], next: "How do we make it safe?", body: <>
-    <p>Some things you can repeat all day. Which of these?</p>
-    <Buckets k="safe" groups={["Repeat it, no harm", "Careful"]} items={[
-      { t: <>Show my bookings</>, a: 0, why: "It only looks." },
-      { t: <>Cancel booking 7</>, a: 0, why: "The second time it's already gone. The answer may be a 404, but the result is what she wanted." },
-      { t: <>Set my phone number to 555-77</>, a: 0, why: "Afterwards it's 555-77, no matter how often you say it." },
-      { t: <>Pay 12 euros</>, a: 1, why: "Twice is 24 euros." },
-      { t: <>Add 10 points to my card</>, a: 1, why: "\"Add ten\" builds on what's there. \"Set it to 50\" could be repeated." }]} />
-  </> },
-  { h: "Put a number on it", need: ["key"], next: "What if she presses really fast?", body: <>
-    <p>The phone makes up a random number before the first try, and sends the same number each time it tries again. The server keeps a list of the numbers it has finished, together with the answer. If a number comes back, it doesn&apos;t work again. It sends the old answer once more.</p>
-    <p>Same tunnel, this time with a number:</p>
-    <Tunnel k="key" keys />
-    <p>However often she presses, there&apos;s one booking. Payment services do this too. At Stripe, the header is called <code>Idempotency-Key</code>, and it keeps the answers for at least a day.</p>
-  </> },
-  { h: "Both at the same moment", need: ["race"], next: "Write it", body: <>
-    <p>Two identical letters arrive in the same millisecond. Both look at the list, and the number isn&apos;t there yet. So both start to work. What helps?</p>
-    <Guess k="race" right={1} o={[
-      ["Look at the list twice", <p key="1">Both letters would look twice, at the same time, and both would find nothing.</p>],
-      ["Let the database refuse the second one", <p key="2">Yes, with a unique rule on the number. Both try to write it down first, and only one of them can. The other one gets an error and knows: somebody is on it already.</p>],
-      ["Turn the button grey", <p key="3">Do that anyway, it&apos;s friendly. But the second letter may come from the phone&apos;s own network code, which tries again without asking anybody.</p>]]} />
-    <p>It&apos;s the last lamp in the shop again, from the database course. When two people do something at the same moment, the decision belongs in the database.</p>
-  </> },
-  { h: "Your turn", next: "The names", body: <>
-    <Lab id="be-key"><p>One payment for each key, however often it&apos;s sent. Here you only handle one letter after the other. In a real system the store would be a table with a unique key.</p></Lab>
-  </> },
-  { h: "What people call this", body: <>
-    <p>Something you can do twice with the same result as once is <b>idempotent</b>. It&apos;s a strange word, and interviewers love it. The number is an <b>idempotency key</b>.</p>
-    <Explain ask={<>Lina: &quot;Can&apos;t you tell people not to press twice?&quot;</>}><b>I&apos;d say:</b> &quot;I can, and they&apos;ll still do it, because they don&apos;t know if it worked. Even their phones do it by themselves. So I number each payment, and when the same number comes again, we don&apos;t charge again.&quot;</Explain>
-    <Keep>No answer doesn&apos;t mean that nothing happened.</Keep>
-    <p>The tunnel is behind her, and now it works. But it takes eleven seconds. Eleven! What is that server doing?</p>
-  </> },
-]} />;
-
 const Wait = () => <Story id="wait" screens={[
   { h: "Eleven seconds", need: ["later"], next: "Where is \"afterwards\"?", body: <>
     <p>You look into the code. When somebody books, the server does five things, one after the other, and only then it says &quot;Booked!&quot;. Which of them does Sara really have to wait for? Press the ones that can happen afterwards.</p>
@@ -409,7 +362,7 @@ export const request: Part[] = [
   story("be-trust", "Don't believe it", "Rami gets Yoga for nothing", "You're going to attack Lina's server. It takes about ten seconds.", <Trust />),
   story("be-login", "Logging in", "How does it know that it's Sara?", "Behind that little form there's a stolen laptop, some mathematics, and a wristband.", <Login />),
   story("be-mine", "Is this yours?", "Somebody else's booking", "Knowing who somebody is turns out to be only half of the job.", <Mine />),
-  story("be-twice", "Pressed twice", "Sara in the tunnel", "The most expensive button in the world is the one that says \"Try again\".", <Twice />),
+  story("be-twice", "Idempotency", "Idempotency: making retries safe", "How payment APIs, order systems and queue consumers handle the same request arriving twice.", <Idempotency />),
   story("be-wait", "Slow work", "Eleven seconds", "Sara is waiting for a PDF that she doesn't even want right now.", <Wait />),
   story("be-down", "When others fail", "The payment service has a bad day", "Sooner or later something you depend on breaks. Let's make sure it doesn't take you with it.", <Down />),
 ];

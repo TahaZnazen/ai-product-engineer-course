@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { payments } from "../content/backend/payments.ts";
 import { gym, type Req } from "../content/backend/server.ts";
 
 /** What the stories in content/backend/request.tsx say about the server in the page. */
@@ -47,4 +48,8 @@ test("cancelling twice does no harm", () => {
   const g = gym({ owner: true }), r: Req = { method: "DELETE", path: "/bookings/7", as: "Sara" };
   expect([g.send(r).status, g.send(r).status]).toEqual([204, 404]);
   expect(g.bookings()).toHaveLength(1);
+});
+
+test("the payment endpoint: a retry pays twice without keys, and once with them", () => {
+  for (const [keys, want] of [[false, 2], [true, 1]] as const) { const p = payments(keys); p.post("k"); p.post("k"); expect(p.rows()).toHaveLength(want); }
 });
