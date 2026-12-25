@@ -1,4 +1,4 @@
-/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | db4 | stories1 | stories2 | stories3 | be1 | be2 | misc> */
+/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | db4 | stories1 | stories2 | stories3 | be1 | be2 | be3 | be4 | misc> */
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -174,6 +174,8 @@ const trackSections = {
   stories3: () => Promise.all(stories.map((id) => story(id, 1))),
   be1: () => Promise.all(backend.map((id) => story(id, 0))),
   be2: () => Promise.all(backend.map((id) => story(id, 1))),
+  be3: () => Promise.all(performance.map((id) => story(id, 0))),
+  be4: () => Promise.all(performance.map((id) => story(id, 1))),
   db2: () => lesson("db-pages"),
   db3: () => lesson("db-slow"),
   async db4() {
@@ -249,6 +251,7 @@ const trackSections = {
 /** Every part in steps, on a computer and on a phone: each choice is pressed, and the reader can go on only after that. */
 const stories = ["db-gym", "db-leave", "db-twice", "db-totals", "db-strict", "db-years", "db-review", "db-vet"];
 const backend = ["be-wire", "be-address", "be-trust", "be-login", "be-mine", "be-twice", "be-wait", "be-down"];
+const performance = ["be-latency", "be-loop", "be-limits", "be-races", "be-pools", "be-caching", "be-ratelimit", "be-scaling"];
 async function story(id, i) {
   const p = await open({ viewport: i ? { width: 375, height: 740 } : { width: 1000, height: 800 }, colorScheme: i ? "dark" : "light" });
   await p.goto(`${base}#${id}`);
@@ -257,7 +260,7 @@ async function story(id, i) {
   const count = await p.locator(".steps i").count();
   for (let n = 0; n < count; n++) {
     const next = p.locator("[data-next]");
-    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed]").count();
+    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed], .screen [data-bench], .screen [data-slide]").count();
     if (n < count - 1 && waits && await next.isEnabled()) errors.push(`${id}, screen ${n + 1}: goes on without a try`);
     const wide = async (what) => { if (await tooWide(p) > 0) errors.push(`${id}, screen ${n + 1}: too wide after ${what}`); };
     await wide("opening");
@@ -282,6 +285,8 @@ async function story(id, i) {
     if (await p.locator(".screen [data-hashes]").count()) await p.waitForSelector("[data-hashes] th:nth-child(3)");
     if (await p.locator(".screen [data-speed]").count()) { await p.click("[data-speed] button"); await p.waitForSelector("[data-speed] .big", { timeout: 30000 }); }
     if (await p.locator(".screen [data-later]").count()) for (const k of [2, 3, 4]) await p.locator("[data-later] .bars button").nth(k).click();
+    for (const x of await p.$$(".screen [data-bench]")) for (const b of await x.$$("button")) { await b.click(); await p.waitForFunction(() => document.querySelector("[data-bench]").dataset.busy === "false" && document.querySelector("[data-bench] td"), null, { timeout: 30000 }); }
+    for (const x of await p.$$(".screen [data-slide] input")) await x.fill(await x.getAttribute("max"));
     if (await p.locator(".screen [data-waiting]").count()) await p.fill("#waiting", "30");
     for (const x of await p.$$(".screen [data-reveal] button")) await x.click();
     if (!i) for (const el of await p.$$(".screen [data-sql]")) await sql(p, el);
@@ -450,7 +455,7 @@ async function phone(colorScheme) {
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {

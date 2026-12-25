@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -60,9 +60,10 @@ Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `d
 
 ## The track "Backend"
 
-`content/backend/`: `course.ts` has the sections and the list `later` of what is not written yet, `request.tsx` and `idempotency.tsx` the first section. Parts in steps, each ends with interview questions. Ids start with `be-`.
+`content/backend/`: `course.ts` has the sections and the list `later` of what is not written yet, `request.tsx` and `idempotency.tsx` the first section, `performance.tsx` the second. Parts in steps, each ends with interview questions. Ids start with `be-`.
 
 - `server.ts` is a small orders API. It runs in the page: the widget `Send` in `components/backend.tsx` sends it requests that the reader can edit. Its mistakes and repairs are switches (`Setup`). If a part says what the API does, `tests/backend.test.ts` has to check it.
+- `perf.ts` has the experiments of the second section. They really run in the page (`components/perf.tsx`), and `tests/perf.test.ts` checks the numbers in the text.
 
 ## Things that will surprise you
 
