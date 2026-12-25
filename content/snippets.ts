@@ -1,5 +1,28 @@
 /** Every code sample shown in the lessons. scripts/check-snippets.ts type-checks the .ts ones against the real packages. */
 export const snippets = {
+  "cache-check.ts": `
+import Anthropic from "@anthropic-ai/sdk";
+import assert from "node:assert";
+import { readFile } from "node:fs/promises";
+
+const client = new Anthropic(); // reads ANTHROPIC_API_KEY
+const rules = await readFile("rules.md", "utf8"); // 512 tokens or more, or nothing is stored
+
+async function ask(question: string) {
+  const { usage } = await client.messages.create({
+    model: "claude-opus-5-6",
+    max_tokens: 4000,
+    system: [{ type: "text", text: rules, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: \`Time: \${new Date().toISOString()}\\n\\n\${question}\` }],
+  });
+  return usage;
+}
+
+await ask("Why can a payment be too short?");
+const second = await ask("And why too long?");
+console.log(second.cache_read_input_tokens, "read,", second.cache_creation_input_tokens, "written,", second.input_tokens, "without a cache");
+assert((second.cache_read_input_tokens ?? 0) > 0, "The second request reads nothing from the cache.");
+`,
   "hybrid.sql": `
 create extension if not exists vector;
 create table passages (

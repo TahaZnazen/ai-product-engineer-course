@@ -1,5 +1,5 @@
 // The lab for lesson 4: 30 cases, four tools that sometimes fail, and a scripted model.
-// No key and no network. Write your loop in loop.ts, then run: npx tsx run.ts
+// No key and no network. Write your loop in loop.ts, then run: node run.ts
 export type Call = { tool: "read_invoice" | "read_payments" | "read_contract" | "save_proposal"; id: string; cause?: string; key?: string };
 export type Step = { call: Call } | { done: string };
 /** Gets the results so far and says what to do next, like a real model with tools. */

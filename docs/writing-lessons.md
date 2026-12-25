@@ -84,8 +84,6 @@ The owner has a private plan with the full details. Ask for it before you start 
 
 | Lesson | The question it answers |
 |---|---|
-| 5. Context, caching and cost | Why does cost grow with every step of the loop? |
-| 6. Retrieval, and when to skip it | When does putting the whole document in the prompt beat retrieval? |
 | 7. Security and human approval | When is human approval only theatre? |
 | 8. Connecting to client systems | Why is MCP not a security layer? |
 | 9. Crash recovery and attack | What happens if it crashes between doing the work and recording it? |

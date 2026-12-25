@@ -322,6 +322,9 @@ const trackSections = {
     await p.click("[data-press] .go");
     is("key id", (await p.innerText("[data-press] ul")).split("\n")[0], "Ben: note for Ben");
   },
+  l5: () => Promise.all([...lesson5.slice(0, 4).map((id) => story(id, 0)), lesson("l5-why", (id) => /quiz|project/.test(id))]),
+  l5b: () => Promise.all(lesson5.slice(4).map((id) => story(id, 0))),
+  l5p: () => Promise.all(lesson5.map((id) => story(id, 1))),
   l6: () => Promise.all([...lesson6.slice(0, 4).map((id) => story(id, 0)), lesson("l6-why", (id) => /quiz|project/.test(id))]),
   l6b: () => Promise.all(lesson6.slice(4).map((id) => story(id, 0))),
   l6p: () => Promise.all(lesson6.map((id) => story(id, 1))),
@@ -407,6 +410,7 @@ const architecture = ["be-styles", "be-structure", "be-case-pay", "be-case-notif
 const systemBlocks = ["sd-method", "sd-estimate", "sd-available", "sd-replicate", "sd-shard", "sd-ids", "sd-edge"];
 const systemCases = ["sd-short", "sd-feed", "sd-drive", "sd-gateway", "sd-runner"];
 const frontend = ["fe-paint", "fe-js", "fe-events", "fe-css", "fe-render", "fe-state", "fe-fetch", "fe-where", "fe-vitals", "fe-access", "fe-security", "fe-search", "fe-chat"];
+const lesson5 = ["l5-why", "l5-cache", "l5-pay", "l5-budget", "l5-tools", "l5-long", "l5-price", "l5-job"];
 const lesson6 = ["l6-why", "l6-skip", "l6-chunk", "l6-words", "l6-hybrid", "l6-rerank", "l6-measure", "l6-job"];
 async function story(id, i) {
   const p = await open({ viewport: i ? { width: 375, height: 740 } : { width: 1000, height: 800 }, colorScheme: i ? "dark" : "light" });
@@ -644,7 +648,7 @@ async function phone(colorScheme) {
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "l6-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "sd-method", "sd-short", "fe-paint", "fe-render", "fe-vitals", "fe-search"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "l5-why", "l6-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "sd-method", "sd-short", "fe-paint", "fe-render", "fe-vitals", "fe-search"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {
