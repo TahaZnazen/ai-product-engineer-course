@@ -1,4 +1,4 @@
-/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | db4 | stories1 | stories2 | stories3 | misc> */
+/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | db4 | stories1 | stories2 | stories3 | be1 | be2 | misc> */
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -121,7 +121,7 @@ async function front() {
   const total = +(await p.innerText(".total")).match(/of (\d+)/)[1];
   await says(".total", `0 of ${total} parts`);
   let listed = 0;
-  for (const page of ["lessons", "agents", "databases"]) {
+  for (const page of ["lessons", "agents", "databases", "backend"]) {
     await p.click(`.courses h3 a[href="#${page}"]`);
     await p.waitForSelector(".section");
     const links = await p.$$eval(".section li a", (a) => a.map((x) => x.getAttribute("href")));
@@ -172,6 +172,8 @@ const trackSections = {
   stories1: () => Promise.all(stories.slice(0, 4).map((id) => story(id, 0))),
   stories2: () => Promise.all(stories.slice(4).map((id) => story(id, 0))),
   stories3: () => Promise.all(stories.map((id) => story(id, 1))),
+  be1: () => Promise.all(backend.map((id) => story(id, 0))),
+  be2: () => Promise.all(backend.map((id) => story(id, 1))),
   db2: () => lesson("db-pages"),
   db3: () => lesson("db-slow"),
   async db4() {
@@ -246,6 +248,7 @@ const trackSections = {
 
 /** Every story, on a computer and on a phone: each choice is pressed, and the reader can go on only after that. */
 const stories = ["db-gym", "db-leave", "db-twice", "db-totals", "db-strict", "db-years", "db-review", "db-vet"];
+const backend = ["be-wire", "be-address", "be-trust", "be-login", "be-mine", "be-twice", "be-wait", "be-down"];
 async function story(id, i) {
   const p = await open({ viewport: i ? { width: 375, height: 740 } : { width: 1000, height: 800 }, colorScheme: i ? "dark" : "light" });
   await p.goto(`${base}#${id}`);
@@ -254,7 +257,7 @@ async function story(id, i) {
   const count = await p.locator(".steps i").count();
   for (let n = 0; n < count; n++) {
     const next = p.locator("[data-next]");
-    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-fill], .screen [data-halve]").count();
+    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-fill], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed]").count();
     if (n < count - 1 && waits && await next.isEnabled()) errors.push(`${id}, screen ${n + 1}: goes on without a try`);
     const wide = async (what) => { if (await tooWide(p) > 0) errors.push(`${id}, screen ${n + 1}: too wide after ${what}`); };
     await wide("opening");
@@ -264,6 +267,23 @@ async function story(id, i) {
     for (const x of await p.$$(".screen [data-hunt] button")) await x.click();
     for (let k = 0; k < 40 && await p.locator(".screen [data-halve] button").count(); k++) await p.locator(".screen [data-halve] button").nth(k % 2).click();
     if (await p.locator(".screen [data-fill]").count()) for (const [who, what] of [["Mia", "Yoga"], ["Sara", "Yoga"], ["Sara", "Boxing"], ["Omar", "Yoga"]]) { await p.click(`[data-fill] button:has-text("${who} is number")`); await p.click(`[data-fill] button:has-text("${what} is number")`); }
+    for (const x of await p.$$(".screen [data-tour] button")) await x.click();
+    for (const x of await p.$$(".screen [data-send]")) {
+      const names = await x.$$(".row:first-child > button:not(.go)");
+      const several = await x.evaluate((e) => e.firstElementChild.classList.contains("row"));
+      for (let k = 0; k < (several ? names.length : 1); k++) {
+        if (several) await (await x.$$(".row:first-child > button"))[k].click();
+        await (await x.$("button.go")).click();
+        if (!/^\d{3} \w/.test(await x.$eval("[data-answer]", (e) => e.textContent))) errors.push(`${id}, screen ${n + 1}: the server doesn't answer`);
+      }
+      await wide("a letter");
+    }
+    for (const x of await p.$$(".screen [data-tunnel]")) for (const b of await x.$$(".row:nth-of-type(2) button")) await b.click();
+    for (const x of await p.$$(".screen [data-hashes] button")) { await x.click(); await p.waitForSelector("[data-hashes] td"); }
+    if (await p.locator(".screen [data-hashes]").count()) await p.waitForSelector("[data-hashes] th:nth-child(3)");
+    if (await p.locator(".screen [data-speed]").count()) { await p.click("[data-speed] button"); await p.waitForSelector("[data-speed] .big", { timeout: 30000 }); }
+    if (await p.locator(".screen [data-later]").count()) for (const k of [2, 3, 4]) await p.locator("[data-later] .bars button").nth(k).click();
+    if (await p.locator(".screen [data-waiting]").count()) await p.fill("#waiting", "30");
     for (const x of await p.$$(".screen [data-reveal] button")) await x.click();
     if (!i) for (const el of await p.$$(".screen [data-sql]")) await sql(p, el);
     if (!i) for (const el of await p.$$(".screen [data-lab]")) await lab(p, el);
@@ -426,12 +446,12 @@ async function phone(colorScheme) {
   await p.waitForSelector(".courses");
   if (await tooWide(p) > 0) errors.push("home is too wide on a phone");
   if (shots) await p.screenshot({ path: `${shots}/m-${colorScheme}-home.png`, fullPage: true });
-  for (const page of ["lessons", "agents", "databases"]) {
+  for (const page of ["lessons", "agents", "databases", "backend"]) {
     await p.goto(`${base}#${page}`);
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {

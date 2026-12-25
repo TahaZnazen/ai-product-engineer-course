@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -32,7 +32,7 @@ Nothing finds a new lesson by itself. Change all of these:
 
 ## The front page
 
-`components/course.tsx`: progress first, then one row for each course in `courses`. Every course has its own page (`#lessons`, `#agents`, `#databases`) with all its parts. Counts of parts and exercises are calculated, never typed.
+`components/course.tsx`: progress first, then one row for each course in `courses`. Every course has its own page (`#lessons`, `#agents`, `#databases`, `#backend`) with all its parts. Counts of parts and exercises are calculated, never typed.
 
 - A new course: a `Track` object, a `last…` field in `lib/progress.ts` and `content/types.ts`, an entry in `courses`, and its page in `front()` and `phone()` in `tests/play.e2e.mjs`.
 - `recent` in the progress is the last open part of any course. Lesson 4 is one entry, and its 11 parts are counted from its own storage (`lesson4`).
@@ -57,6 +57,12 @@ Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `d
 - The section "Choose and design" is about decisions, not queries. `designs.ts`: the four systems, with exactly one choice that works for each decision, and tables that the tests create. `components/design.tsx`: its widgets.
 - A host needs `wasm-unsafe-eval` in its security policy, if it has one.
 - Courses are listed in `courses` in `components/course.tsx`. The next ones are named in `planned` there.
+
+## The track "Backend"
+
+`content/backend/`: `course.ts` has the sections and the list `later` of what is not written yet, `request.tsx` the first section. Only stories, with the same people as in the database stories. Ids start with `be-`.
+
+- `server.ts` is Lina's server. It runs in the page: the widget `Send` in `components/backend.tsx` sends it real letters that the reader can change. Its mistakes and repairs are switches (`Setup`). If a story says what the server does, `tests/backend.test.ts` has to check it.
 
 ## Things that will surprise you
 

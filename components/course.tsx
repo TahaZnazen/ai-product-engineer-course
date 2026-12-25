@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { sections } from "@/content/agents";
+import { backend } from "@/content/backend/course";
 import { databases } from "@/content/db/course";
 import { sqlLabs } from "@/content/db/labs";
 import { labs } from "@/content/labs";
@@ -14,9 +15,10 @@ import type { Part, Track } from "@/content/types";
 const lessons = [lesson1, lesson2, lesson3];
 /** Lesson 4 is a separate page with its own progress: one entry here, and its 11 parts are counted from its own storage. */
 const FOUR = "lesson-4", fourParts = 11;
+const later = ["Lesson 5. Context, caching and cost", "Lesson 6. Retrieval, and when to skip it", "Lesson 7. Security and human approval", "Lesson 8. Connecting to client systems", "Lesson 9. Crash recovery and attack", "Lesson 10. Going live with approval", "Lesson 11. Choosing models", "Lesson 12. Handover"];
 const courses: Track[] = [
   {
-    name: "AI lessons", short: "Lessons", page: "lessons", last: "last",
+    name: "AI lessons", short: "Lessons", page: "lessons", last: "last", later,
     about: "From \"how does a model work?\" to an assistant that a real company uses.",
     sections: [
       ...lessons.map((l) => ({ title: `Lesson ${l.n}: ${l.title}`, about: l.about, meta: `${l.parts.length} parts, 3 code exercises, a quiz`, parts: l.parts })),
@@ -25,12 +27,12 @@ const courses: Track[] = [
   },
   { name: "Working with agents", short: "Agents", page: "agents", about: "How to use Claude, Claude Code and other agents well in daily work. Start here at any time.", last: "lastAgents", ids: "wa-", sections },
   databases,
+  backend,
 ];
 const steps = courses.flatMap((c) => { const all = c.sections.flatMap((s) => s.parts.map((p) => ({ ...p, section: s, course: c }))); return all.map((p, i) => ({ ...p, prev: all[i - 1], next: all[i + 1] })); });
 const exercises = Object.keys({ ...labs, ...sqlLabs });
 const owner = (exercise: string) => courses.find((c) => c.ids && exercise.startsWith(c.ids)) ?? courses[0]!;
-const planned = ["Backend: APIs, sign-in, queues, caching, failures", "System design: scaling, trade-offs, practice cases", "Frontend: browser, rendering, state, performance"];
-const later = ["5. Context, caching and cost", "6. Retrieval, and when to skip it", "7. Security and human approval", "8. Connecting to client systems", "9. Crash recovery and attack", "10. Going live with approval", "11. Choosing models", "12. Handover"];
+const planned = ["System design: scaling, trade-offs, practice cases", "Frontend: browser, rendering, state, performance"];
 
 const onHash = (f: () => void) => { addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); };
 const useHash = () => useSyncExternalStore(onHash, () => location.hash.slice(1), () => "");
@@ -159,7 +161,7 @@ function CoursePage({ course, top }: Top & { course: Track }) {
           <div><h2>{s.title}</h2><p>{s.about}</p><p className="small">{s.meta}. {n.did === n.all ? "All done" : `${n.did} of ${n.all} done`}</p></div>
           <ol>{s.parts.map((p, i) => <li key={p.id}><a href={`#${p.id}`} aria-current={p.id === place?.id ? "step" : undefined}><span>{s.parts.length > 1 && `${i + 1}. `}{p.nav}</span>{isDone(p.id) ? <b className="fine">Done</b> : p.id === place?.id && <b>You are here</b>}</a></li>)}</ol>
         </section>); })}
-      {course.page === "lessons" && <details><summary>Lessons 5 to 12, not written yet</summary><ul className="plain">{later.map((t) => <li key={t}>{t}</li>)}</ul></details>}
+      {course.later && <details><summary>Not written yet</summary><ul className="plain">{course.later.map((t) => <li key={t}>{t}</li>)}</ul></details>}
     </main>
   </>;
 }
