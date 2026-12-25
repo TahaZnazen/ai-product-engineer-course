@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { useOpen } from "@/components/open";
-import { clearPicks, pick, save, useProgress } from "@/lib/progress";
+import { clearIds, clearPicks, pick, remember, save, useProgress } from "@/lib/progress";
 
 /** [answer, why it is right or wrong]. The right one has `true` in third place. */
 export type Option = [string, string, true?];
@@ -18,7 +18,8 @@ export function mixed(id: string, n: number) {
   return order;
 }
 
-export function Ask({ id, q, o }: Question) {
+/** With `again`, the question comes back later on the page "Repeat". */
+export function Ask({ id, q, o, again }: Question & { again?: boolean }) {
   const mine = useProgress().picks[id];
   useOpen(id, "question", mine === undefined ? 1 : 0);
   return (
@@ -29,7 +30,7 @@ export function Ask({ id, q, o }: Question) {
           const [text, why, right] = o[i]!;
           const show = mine !== undefined && (i === mine || right);
           return (
-            <button key={i} className={show ? (right ? "good" : "wrong") : ""} disabled={mine !== undefined} onClick={() => pick(id, i)}>
+            <button key={i} className={show ? (right ? "good" : "wrong") : ""} disabled={mine !== undefined} onClick={() => { pick(id, i); if (again) remember(id, !!right); }}>
               {text}{show && <span className="why">{right ? "Right. " : "Not this one. "}{why}</span>}
             </button>
           );
@@ -46,7 +47,7 @@ export const Check = (q: Question) => {
 };
 
 /** The test at the end of a lesson: the score, and which parts to read again. */
-export function Quiz({ prefix, questions, names }: { prefix: string; questions: Question[]; names: Record<string, string> }) {
+export function Quiz({ questions, names }: { questions: Question[]; names: Record<string, string> }) {
   const { picks } = useProgress();
   const answered = questions.filter((q) => picks[q.id] !== undefined);
   const wrong = answered.filter((q) => !q.o[picks[q.id]!]![2]);
@@ -54,13 +55,13 @@ export function Quiz({ prefix, questions, names }: { prefix: string; questions: 
   const full = answered.length === questions.length;
   return (
     <div className="panel">
-      {questions.map((q, i) => <Ask key={q.id} {...q} q={<>{i + 1}. {q.q}</>} />)}
+      {questions.map((q, i) => <Ask key={q.id} {...q} again q={<>{i + 1}. {q.q}</>} />)}
       <div aria-live="polite">
         {!full && <p className="small">{answered.length} of {questions.length} answered</p>}
         {full && <><p className="big" id="score">{questions.length - wrong.length} of {questions.length}</p>
-          {again.length > 0 ? <p>Read again: {again.map((p, i) => <span key={p}>{i > 0 && ", "}<a href={`#${p}`}>{names[p]}</a></span>)}.</p> : <p>Every answer right. Now do the project part.</p>}</>}
+          {again.length > 0 ? <p>Read again: {again.map((p, i) => <span key={p}>{i > 0 && ", "}<a href={`#${p}`}>{names[p]}</a></span>)}.</p> : <p>Every answer right.</p>}</>}
       </div>
-      {answered.length > 0 && <div className="row"><button onClick={() => clearPicks(prefix)}>Start the quiz again</button></div>}
+      {answered.length > 0 && <div className="row"><button onClick={() => clearIds(questions.map((q) => q.id))}>Start the quiz again</button><a className="button" href="#repeat">Repeat questions later</a></div>}
     </div>
   );
 }

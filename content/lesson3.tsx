@@ -4,7 +4,7 @@ import { BeforeAfter, Luck } from "@/components/play";
 import { snippets } from "./snippets";
 import type { Lesson, Part } from "./types";
 
-const quiz: Question[] = [
+export const quiz: Question[] = [
   { id: "l3q.1", part: "l3-why", q: "Your new prompt scores 17 of 20. The old one scored 16. What do you look at next?", o: [
     ["Which cases changed, in both directions.", "One more right can mean four fixed and three broken. The three may be your client's daily work.", true],
     ["Nothing. 17 is more than 16.", "The total hides what broke. And one case of difference can be luck."],
@@ -174,7 +174,7 @@ FAIL if any date is not in the order data. PASS if all are, or if there are none
 
   { id: "l3-quiz", nav: "Quiz", title: "Lesson 3 quiz", body: <>
     <p className="lead">These are close to real interview questions for AI product roles. Take your time.</p>
-    <Quiz prefix="l3q." questions={quiz} names={{ "l3-why": "\"It works\"", "l3-look": "Read first", "l3-cases": "Test cases", "l3-code": "Code checks", "l3-judge": "AI judges", "l3-luck": "Luck", "l3-gate": "The gate" }} />
+    <Quiz questions={quiz} names={{ "l3-why": "\"It works\"", "l3-look": "Read first", "l3-cases": "Test cases", "l3-code": "Code checks", "l3-judge": "AI judges", "l3-luck": "Luck", "l3-gate": "The gate" }} />
   </> },
 
   { id: "l3-project", nav: "Project", title: "Your project: prove it", keep: "Done when your gate stops 5 of 5 bad changes and lets 5 of 5 harmless ones through.", body: <>

@@ -28,7 +28,7 @@ const test: Part[] = [
     <p>Do not repair everything at once. Take the habit that comes up most often in your week, and use the better one for five working days. Then take the next.</p></> },
 ];
 
-const quiz: Question[] = [
+export const quiz: Question[] = [
   { id: "waq.1", part: "wa-task", q: "A colleague's first message to the agent is: \"Make the dashboard faster.\" What is the most useful thing to add?", o: [
     ["Which page is slow, how slow it is now, and what would be fast enough.", "The agent gets a place to start and a number that tells it when to stop.", true],
     ["That it should think hard and be thorough.", "It may work longer, but it still does not know which page you mean."],
@@ -241,7 +241,7 @@ what we tried that did not work, and the next step. Mark everything you are not 
 
   { id: "wa-quiz", nav: "Quiz", title: "Quiz: working with any agent", body: <>
     <p className="lead">Ten situations from work. This time there is a right answer, and you see it immediately.</p>
-    <Quiz prefix="waq." questions={quiz} names={{ "wa-task": "The task", "wa-context": "Context", "wa-check": "The check", "wa-review": "Second reader", "wa-fresh": "Start fresh", "wa-model": "The model", "wa-old": "Old habits" }} />
+    <Quiz questions={quiz} names={{ "wa-task": "The task", "wa-context": "Context", "wa-check": "The check", "wa-review": "Second reader", "wa-fresh": "Start fresh", "wa-model": "The model", "wa-old": "Old habits" }} />
   </> },
 
   { id: "wa-project", nav: "Project", title: "Practice on your own work", keep: "Done when you can say which habit you changed, and what the numbers were before and after.", body: <>

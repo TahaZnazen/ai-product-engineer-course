@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4`, `key`, `l5`, `l5b`, `l5p`, `l6`, `l6b`, `l6p`, `l7`, `l7b`, `l7p` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4`, `key`, `l5`, `l5b`, `l5p`, `l6`, `l6b`, `l6p`, `l7`, `l7b`, `l7p`, `quizzes`, `review` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -41,6 +41,12 @@ The lab of lesson 4 is `public/desk-lab.ts`, and `tests/desk-lab.test.ts` shows 
 - A new course: a `Track` object, a `last…` field in `lib/progress.ts` and `content/types.ts`, an entry in `courses`, and its page in `front()` and `phone()` in `tests/play.e2e.mjs`.
 - `recent` in the progress is the last open part of any course. Lesson 4 is one entry, and its 11 parts are counted from its own storage (`lesson4`).
 
+## Quizzes, repeating and the level test
+
+- `content/quiz/`: one file per course with one question for each part or more (`ask(part, level, question, right, wrong, wrong)`). `part.tsx` adds the quiz as last part of a section, in the `course.ts` of the course. A new part needs a question: `tests/quiz.test.ts` fails without one. It also fails if the right answer is too often the longest or the shortest.
+- `pool.ts` collects every quiz question, also those of the lessons. A new lesson has to be added there. The page `#repeat` brings answered questions back after 3, 7, 21 and 60 days, and after a mistake the next day (`plan` in `lib/progress.ts`, stored in `review`).
+- `#level` is the level test: four questions per area, and the second pair depends on the first (`lib/level.ts`). Its areas and links are in `pool.ts`.
+
 ## When a part counts as done
 
 The last link of a part always works. It marks the part only when nothing in it is open, and otherwise a line next to it says what is missing (`components/open.tsx`).
@@ -61,7 +67,7 @@ Separate from the lessons, without a number. Five sections: self-test, general, 
 
 ## The track "Databases"
 
-Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `design.tsx`, and `tables.tsx` (schema design). Ids start with `db-`. By the owner's wish it has no quiz yet; quizzes and recommendations come later.
+Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `design.tsx`, and `tables.tsx` (schema design). Ids start with `db-`.
 
 - A real Postgres (PGlite) runs in the page. `npm run pg` copies it to `public/pg`, which is generated and not in git. `lib/pg/engine.ts` is used by the page and by the tests.
 - `seed.ts`: the practice shop, the same data every time. **If you change it, all numbers of pages in the text change.** `playgrounds.ts`: every example in the text, with the numbers that the text mentions. `labs.ts`: the SQL exercises. `tests/sql.test.ts` runs all of it.

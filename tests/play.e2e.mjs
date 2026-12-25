@@ -156,7 +156,7 @@ async function front() {
   await home();
   await says(".total", `1 of ${total} parts`);
   await says(".hero .row", "Continue: ");
-  await says(".courses li:nth-child(3)", "1 of 45 parts, 0 of 17 exercises");
+  await says(".courses li:nth-child(3)", "1 of 50 parts, 0 of 17 exercises");
   await says(".courses li:nth-child(1)", "Start");
   // Lesson 4 counts its own parts.
   await p.goto(`${base}#lesson-4`);
@@ -260,6 +260,8 @@ const trackSections = {
       console.log("key page:", colorScheme, "checked");
     }
   },
+  review,
+  quizzes: () => Promise.all(["be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "fe-paint", "fe-render", "fe-vitals", "fe-search", "sd-method", "sd-short", "db-gym"].map((id) => lesson(id, (x) => x.includes("-quiz")))),
   db1: () => lesson("db-why"),
   stories1: () => Promise.all(stories.slice(0, 4).map((id) => story(id, 0))),
   stories2: () => Promise.all(stories.slice(4).map((id) => story(id, 0))),
@@ -645,6 +647,77 @@ async function theme() {
   await dark.click(".theme");
   await expect("a dark device switched to light", dark, paper);
   console.log("light and dark mode: checked");
+}
+
+/** The pages "Repeat" and "Where do you start?". */
+async function review() {
+  const p = await open(), small = await open({ viewport: { width: 375, height: 740 }, colorScheme: "dark" });
+  const text = (sel) => p.innerText(sel).then((t) => t.replace(/\s+/g, " "));
+  const want = async (sel, w) => { const got = await text(sel); if (!got.includes(w)) errors.push(`${sel}: "${got.slice(0, 200)}", expected "${w}"`); };
+  await p.goto(`${base}#repeat`);
+  await want("[data-repeat]", "nothing here yet");
+  // One wrong and one right answer in a quiz. Both are planned, and none is due today.
+  await p.goto(`${base}#sd-quizcases`);
+  await p.waitForSelector("[data-q]");
+  for (const [n, kind] of [[0, "right"], [1, "wrong"]]) {
+    const q = p.locator("[data-q]").nth(n), count = await q.locator("button").count();
+    for (let i = 0; i < count; i++) {
+      await q.locator("button").nth(i).click();
+      if ((await q.locator("button").nth(i).getAttribute("class") === "good") === (kind === "right")) break;
+      await p.evaluate((id) => { const s = JSON.parse(localStorage.getItem("course-v1")); delete s.picks[id]; delete s.review[id]; localStorage.setItem("course-v1", JSON.stringify(s)); }, await q.getAttribute("data-q"));
+      await p.reload(); await p.waitForSelector("[data-q]");
+    }
+  }
+  const plan = Object.values((await progress(p)).review).map((r) => r.n).sort().join();
+  if (plan !== "0,1") errors.push(`the plan is ${plan}`);
+  await p.goto(`${base}#repeat`);
+  await want("[data-repeat]", "Nothing to repeat today. The next question comes back tomorrow");
+  // Some days later.
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem("course-v1")); for (const r of Object.values(s.review)) r.due -= 10; localStorage.setItem("course-v1", JSON.stringify(s)); });
+  await p.goto(base); await p.reload();
+  await want(".hero", "Repeat 2 questions");
+  await p.click("text=Repeat 2 questions");
+  await p.click("[data-repeat] button.go");
+  for (let i = 0; i < 2; i++) {
+    if (await p.locator("[data-one] .why").count()) errors.push("repeat: the answer is visible before the choice");
+    await p.locator("[data-one] button").first().click();
+    await p.waitForSelector("[data-one] .why");
+    if (shots) await p.screenshot({ path: `${shots}/repeat-${i}.png`, fullPage: true });
+    await p.click("[data-repeat] button.go");
+  }
+  await want("[data-repeat]", "of 2 right");
+  await p.click("[data-repeat] button.go");
+  await want("[data-repeat]", "Nothing to repeat today");
+  // The level test: once everything right, once "I don't know".
+  for (const [page, know] of [[p, true], [small, false]]) {
+    await page.goto(`${base}#level`);
+    await page.waitForSelector("[data-level]");
+    let n = 0;
+    while (await page.locator("[data-one]").count()) {
+      const id = await page.getAttribute("[data-one]", "data-one");
+      // Tries the answers until one is right. A wrong one is taken out of the progress again.
+      if (know) for (let i = 0; i < 3; i++) {
+        const button = page.locator("[data-one] button").nth(i);
+        await button.click();
+        if (await button.getAttribute("class") === "good") break;
+        await page.evaluate((x) => { const s = JSON.parse(localStorage.getItem("course-v1")); for (const k of Object.keys(s.picks)) if (k.startsWith("lv.") && k.endsWith(`.${x}`)) delete s.picks[k]; localStorage.setItem("course-v1", JSON.stringify(s)); }, id);
+        await page.reload(); await page.waitForSelector("[data-one]");
+      }
+      else await page.click("[data-one] button:has-text(\"I don't know\")");
+      if (await tooWide(page) > 0) errors.push(`level: too wide at ${id}`);
+      await page.click("[data-level] button.go");
+      if (++n > 30) { errors.push("level: it never ends"); break; }
+    }
+    const result = await page.innerText("[data-level]");
+    const count = result.split(know ? "Senior level" : "Start here").length - 1;
+    // "Senior level" is also the link text of the area Agents.
+    if (n !== 24 || count !== (know ? 7 : 6)) errors.push(`level: ${n} questions, ${count} areas: ${result}`);
+    if (shots) await page.screenshot({ path: `${shots}/level-${know}.png`, fullPage: true });
+  }
+  await p.click("text=Take it again");
+  await p.click("text=Skip this area");
+  await want("[data-level]", "Working with agents, question 1 of 4. Area 2 of 6");
+  console.log("repeat and level test: checked");
 }
 
 async function phone(colorScheme) {

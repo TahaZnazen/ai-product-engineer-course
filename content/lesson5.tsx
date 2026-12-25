@@ -366,7 +366,7 @@ const Job = () => <Story id="p-l5-job" screens={[
     keep="Log the four token counts with every call, and the case that they belong to." /> },
 ]} />;
 
-const quiz: Question[] = [
+export const quiz: Question[] = [
   { id: "l5q.1", part: "l5-why", q: "An agent now takes 30 steps in place of 15, without a cache. By how much does the input cost rise?", o: [
     ["By more than double, because later steps are larger.", "Each step sends all earlier results again.", true],
     ["By exactly double, there are twice as many calls.", "Only if each call had the same size."],
@@ -421,7 +421,7 @@ const parts: Part[] = [
   part("l5-job", "On the job", "On the job: the bill is eight times higher", "Read a log, find the reason, and tell a client what it will cost.", <Job />),
   { id: "l5-quiz", nav: "Quiz", title: "Lesson 5 quiz", body: <>
     <p className="lead">Ten situations from real projects. Each one leads back to the part that explains it.</p>
-    <Quiz prefix="l5q." questions={quiz} names={{ "l5-why": "The clock", "l5-cache": "The cache", "l5-pay": "Does it pay?", "l5-budget": "A budget", "l5-tools": "Tool results", "l5-long": "Long runs", "l5-price": "Price per case", "l5-job": "On the job" }} />
+    <Quiz questions={quiz} names={{ "l5-why": "The clock", "l5-cache": "The cache", "l5-pay": "Does it pay?", "l5-budget": "A budget", "l5-tools": "Tool results", "l5-long": "Long runs", "l5-price": "Price per case", "l5-job": "On the job" }} />
   </> },
   { id: "l5-project", nav: "Project", title: "Your project: a price per case", keep: "Done when you can say what a solved case costs, show how you lowered it, and no case can go over its limit.", body: <>
     <p className="lead">Your assistant works, and nobody knows what it costs. Now it gets one place where requests are built, a log, and a limit.</p>

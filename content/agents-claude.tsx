@@ -4,7 +4,7 @@ import { Lab } from "@/components/lab";
 import { snippets } from "./snippets";
 import type { Part, Section } from "./types";
 
-const quiz: Question[] = [
+export const quiz: Question[] = [
   { id: "waccq.1", part: "wa-where", q: "Your team explains the same eight steps of a data import to Claude every month. Where do they belong?", o: [
     ["In a skill with a description that mentions data imports.", "It loads when an import comes up, and stays out of the way for the rest of the month.", true],
     ["In CLAUDE.md, so that Claude knows them in every conversation and nobody forgets.", "Then every small bug fix also carries the eight steps."],
@@ -246,7 +246,7 @@ If you find nothing, say so.`}</Code>
 
   { id: "wa-ccquiz", nav: "Quiz", title: "Quiz: Claude Code", body: <>
     <p className="lead">Ten decisions that come up in a real project.</p>
-    <Quiz prefix="waccq." questions={quiz} names={{ "wa-where": "What goes where", "wa-claudemd": "CLAUDE.md", "wa-skill": "Skills", "wa-skilltest": "Test a skill", "wa-plan": "Plans", "wa-hooks": "Hooks", "wa-allow": "Permissions", "wa-mcp": "MCP", "wa-sub": "Subagents" }} />
+    <Quiz questions={quiz} names={{ "wa-where": "What goes where", "wa-claudemd": "CLAUDE.md", "wa-skill": "Skills", "wa-skilltest": "Test a skill", "wa-plan": "Plans", "wa-hooks": "Hooks", "wa-allow": "Permissions", "wa-mcp": "MCP", "wa-sub": "Subagents" }} />
   </> },
 
   { id: "wa-ccproject", nav: "Project", title: "Set up one real project", keep: "Done when a colleague can clone the project and Claude follows your rules without an explanation from you.", body: <>

@@ -361,7 +361,7 @@ const Job = () => <Story id="p-l7-job" screens={[
     keep="Tell a client what an attacker can reach, and what the code makes impossible."><p className="small">Source: <a href="https://raw.githubusercontent.com/GenAI-Security-Project/GenAI-LLM-Top10/main/README.md">OWASP Top 10 for LLM applications, 2026</a>, the list only, read on 25 December 2026. Nothing here is legal advice.</p></Interview> },
 ]} />;
 
-const quiz: Question[] = [
+export const quiz: Question[] = [
   { id: "l7q.1", part: "l7-why", q: "An assistant reads reviews of customers and writes a weekly report. Only your marketing team uses it. Where can an attack come from?", o: [
     ["From the text of a review.", "Anybody can write one, and the model reads it.", true],
     ["From nowhere, because all users are colleagues.", "It depends on whose text is read, and not on who asks."],
@@ -416,7 +416,7 @@ const parts: Part[] = [
   part("l7-job", "On the job", "On the job: can a supplier trick it?", "A threat model on one page, the OWASP list, and the first hour of an incident.", <Job />),
   { id: "l7-quiz", nav: "Quiz", title: "Lesson 7 quiz", body: <>
     <p className="lead">Ten situations from real projects. Each one leads back to the part that explains it.</p>
-    <Quiz prefix="l7q." questions={quiz} names={{ "l7-why": "Hidden orders", "l7-filter": "Filters", "l7-three": "Three ingredients", "l7-follow": "Rights", "l7-decide": "Decide", "l7-approve": "Approve", "l7-attack": "Attack it", "l7-job": "On the job" }} />
+    <Quiz questions={quiz} names={{ "l7-why": "Hidden orders", "l7-filter": "Filters", "l7-three": "Three ingredients", "l7-follow": "Rights", "l7-decide": "Decide", "l7-approve": "Approve", "l7-attack": "Attack it", "l7-job": "On the job" }} />
   </> },
   { id: "l7-project", nav: "Project", title: "Your project: the first real action", keep: "Done when five prepared documents, ten tries each, do no damage, and an approval works only for the exact action.", body: <>
     <p className="lead">Until now, your assistant explained. Now it proposes a credit note, and a person can approve it. Nothing leaves without this approval.</p>

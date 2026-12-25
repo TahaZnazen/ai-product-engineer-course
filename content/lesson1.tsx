@@ -4,7 +4,7 @@ import { Costs, Memory, NextWord, Sampling, Tokens } from "@/components/play";
 import { snippets } from "./snippets";
 import type { Lesson, Part } from "./types";
 
-const quiz: Question[] = [
+export const quiz: Question[] = [
   { id: "l1q.1", part: "l1-why", q: "A client says: \"The AI looked in its database and found the wrong price.\" What is the best correction?", o: [
     ["The model has no database here. It wrote a price that fits the sentence.", "Unless you give it the price or a tool to look it up, it only predicts text.", true],
     ["The database inside the model is out of date and needs a refresh.", "There is no table of facts inside to refresh. There are only learned numbers that make some words more likely."],
@@ -155,7 +155,7 @@ const parts: Part[] = [
 
   { id: "l1-quiz", nav: "Quiz", title: "Lesson 1 quiz", body: <>
     <p className="lead">Ten situations from real work. Answer without looking back. A wrong answer here is cheap, and it tells you what to read again.</p>
-    <Quiz prefix="l1q." questions={quiz} names={{ "l1-why": "Next word", "l1-learn": "Training", "l1-tokens": "Tokens", "l1-choice": "Randomness", "l1-invent": "Inventing", "l1-memory": "Memory", "l1-cost": "Cost", "l1-job": "On the job" }} />
+    <Quiz questions={quiz} names={{ "l1-why": "Next word", "l1-learn": "Training", "l1-tokens": "Tokens", "l1-choice": "Randomness", "l1-invent": "Inventing", "l1-memory": "Memory", "l1-cost": "Cost", "l1-job": "On the job" }} />
   </> },
 
   { id: "l1-project", nav: "Project", title: "Your project: start the repo", keep: "Done when you predict the cost of 50 new requests and land within 20%.", body: <>

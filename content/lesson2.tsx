@@ -4,7 +4,7 @@ import { FindErrors, Mask, ParseIt } from "@/components/play";
 import { snippets } from "./snippets";
 import type { Lesson, Part } from "./types";
 
-const quiz: Question[] = [
+export const quiz: Question[] = [
   { id: "l2q.1", part: "l2-valid", q: "Your extraction returns valid JSON on 100% of documents. What have you proved?", o: [
     ["That your program can read every reply.", "The shape is right. The values can still be wrong, and only a comparison with the true values shows that.", true],
     ["That the values are right.", "A schema checks shape. \"PO-8831\" is a perfectly good text in the wrong field."],
@@ -195,7 +195,7 @@ Contact.safeParse({ name: "Lina", language: "French" }).success;          // fal
 
   { id: "l2-quiz", nav: "Quiz", title: "Lesson 2 quiz", body: <>
     <p className="lead">Ten decisions you will really have to make.</p>
-    <Quiz prefix="l2q." questions={quiz} names={{ "l2-prompt": "Prompts", "l2-schema": "Schemas", "l2-how": "How it works", "l2-valid": "Valid but wrong", "l2-checks": "Checks", "l2-missing": "Missing", "l2-decide": "Decide", "l2-measure": "Measure" }} />
+    <Quiz questions={quiz} names={{ "l2-prompt": "Prompts", "l2-schema": "Schemas", "l2-how": "How it works", "l2-valid": "Valid but wrong", "l2-checks": "Checks", "l2-missing": "Missing", "l2-decide": "Decide", "l2-measure": "Measure" }} />
   </> },
 
   { id: "l2-project", nav: "Project", title: "Your project: the intake", keep: "Done when 90% of fields are right on unseen documents, and at most 2% are wrong without a warning.", body: <>

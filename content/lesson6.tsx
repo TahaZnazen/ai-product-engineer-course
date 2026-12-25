@@ -320,7 +320,7 @@ const Job = () => <Story id="p-l6-job" screens={[
     keep="Permissions and exact values in the query, quotes checked by code, and a way to say that it isn't there." /> },
 ]} />;
 
-const quiz: Question[] = [
+export const quiz: Question[] = [
   { id: "l6q.1", part: "l6-why", q: "The assistant gives a wrong delivery date, with a link to a real document. What do you look at first?", o: [
     ["The passages that were sent to the model for this question.", "They show at once whether the search or the answer failed.", true],
     ["The system prompt, and whether it says to be careful with dates.", "If the right passage was missing, no sentence in the prompt can help."],
@@ -375,7 +375,7 @@ const parts: Part[] = [
   part("l6-job", "On the job", "On the job: from search to answer", "Quotes checked by code, permissions, Postgres, and which tool to choose.", <Job />),
   { id: "l6-quiz", nav: "Quiz", title: "Lesson 6 quiz", body: <>
     <p className="lead">Ten situations from real projects. Each one leads back to the part that explains it.</p>
-    <Quiz prefix="l6q." questions={quiz} names={{ "l6-why": "The wrong source", "l6-skip": "Skip it?", "l6-chunk": "Chunks", "l6-words": "Words or meaning", "l6-hybrid": "Hybrid search", "l6-rerank": "Reranking", "l6-measure": "Measure it", "l6-job": "On the job" }} />
+    <Quiz questions={quiz} names={{ "l6-why": "The wrong source", "l6-skip": "Skip it?", "l6-chunk": "Chunks", "l6-words": "Words or meaning", "l6-hybrid": "Hybrid search", "l6-rerank": "Reranking", "l6-measure": "Measure it", "l6-job": "On the job" }} />
   </> },
   { id: "l6-project", nav: "Project", title: "Your project: the contracts", keep: "Done when you can say, for each kind of question, how often all needed passages are found, and every quote is checked by code.", body: <>
     <p className="lead">Your assistant knows what is on an invoice and what was paid. Now it learns <i>why</i> a payment may be shorter: a discount, a deduction for late delivery, an exception in clause 10.</p>

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { sections } from "@/content/agents";
 import { backend } from "@/content/backend/course";
 import { databases } from "@/content/db/course";
@@ -15,6 +15,7 @@ import { lesson7 } from "@/content/lesson7";
 import { system } from "@/content/system/course";
 import { AllOpen, missing, useAllOpen } from "@/components/open";
 import { KeyPage, useKeys } from "@/components/key";
+import { dueNow, LevelTest, names, Repeat } from "@/components/repeat";
 import { ThemeButton, useMode } from "@/components/theme";
 import { save, useProgress } from "@/lib/progress";
 import type { Part, Track } from "@/content/types";
@@ -40,6 +41,7 @@ const courses: Track[] = [
   system,
 ];
 const steps = courses.flatMap((c) => { const all = c.sections.flatMap((s) => s.parts.map((p) => ({ ...p, section: s, course: c }))); return all.map((p, i) => ({ ...p, prev: all[i - 1], next: all[i + 1] })); });
+for (const p of steps) names[p.id] = p.title;
 const exercises = Object.keys({ ...labs, ...sqlLabs });
 const owner = (exercise: string) => courses.find((c) => c.ids && exercise.startsWith(c.ids)) ?? courses[0]!;
 
@@ -49,6 +51,13 @@ const useHash = () => useSyncExternalStore(onHash, () => location.hash.slice(1),
 /** How many parts of lesson 4 are done. That page writes them itself. */
 const onFour = (f: () => void) => { addEventListener("storage", f); return () => removeEventListener("storage", f); };
 const readFour = () => { try { return Math.min(fourParts, Object.keys(JSON.parse(localStorage.getItem("lesson4") ?? "{}").did ?? {}).length); } catch { return 0; } };
+
+/** Pages that belong to no course. */
+const extras: Record<string, { title: string; lead?: string; body: ReactNode }> = {
+  key: { title: "Your API key", body: <KeyPage /> },
+  repeat: { title: "Repeat", lead: "You forget most of what you read once. A few questions, spread over days, keep it.", body: <Repeat /> },
+  level: { title: "Where do you start?", lead: "Six areas with four questions each, about ten minutes. Say \"I don't know\" when you don't, then the result is useful. Skip an area that you don't need.", body: <LevelTest /> },
+};
 
 /** Counts for the front page and the course pages. */
 function useCounts() {
@@ -85,9 +94,10 @@ export function Course() {
     top.current?.focus({ preventScroll: true });
   }, [hash, step]);
 
-  if (hash === "key") return <>
-    <header><div className="bar"><a href="#">Home</a><span>Your API key</span><ThemeButton /></div></header>
-    <main><h1 ref={top} tabIndex={-1}>Your API key</h1><KeyPage /></main>
+  const extra = extras[hash];
+  if (extra) return <>
+    <header><div className="bar"><a href="#">Home</a><span>{extra.title}</span><ThemeButton /></div></header>
+    <main><h1 ref={top} tabIndex={-1}>{extra.title}</h1>{extra.lead && <p className="lead">{extra.lead}</p>}{extra.body}</main>
   </>;
   if (course) return <CoursePage course={course} top={top} />;
   if (!step) return <Home top={top} />;
@@ -142,6 +152,7 @@ function Home({ top }: Top) {
   // The course you opened last. When it is finished: another one you started, then any that is left.
   const go = list.find((x) => x.c === recent && x.now) ?? list.find((x) => x.started && x.now) ?? list.find((x) => x.now);
   const started = list.some((x) => x.started) || did > 0;
+  const due = dueNow(progress).length;
   const connected = Object.keys(useKeys()).length > 0;
   return <>
     <header><div className="bar"><span>AI product engineer course</span><ThemeButton /></div></header>
@@ -151,6 +162,7 @@ function Home({ top }: Top) {
         {!started && <p className="lead">You read a little, play with it, answer questions and write code that runs in the page. Take the courses in any order.</p>}
         <div className="total"><p><b className="big">{did}</b> of {all} parts done</p><Meter did={did} all={all} label="All courses" /></div>
         {go?.now ? <div className="row"><a className="button go" href={`#${go.now.id}`}>{started ? `${go.started ? "Continue" : "Start"}: ${go.now.nav}` : "Start with lesson 1"}</a>{started && <span>{go.c.name}, {go.now.section.title}</span>}</div> : <p>You finished every course.</p>}
+        <div className="row"><a className="button" href="#level">{started ? "Test your level" : "Find out where to start"}</a>{due > 0 && <a className="button" href="#repeat">Repeat {due} {due === 1 ? "question" : "questions"}</a>}</div>
       </section>
       <h2>Courses</h2>
       <ul className="courses">

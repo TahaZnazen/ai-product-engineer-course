@@ -4,7 +4,7 @@ import { Lab } from "@/components/lab";
 import { snippets } from "./snippets";
 import type { Part, Section } from "./types";
 
-const quiz: Question[] = [
+export const quiz: Question[] = [
   { id: "wasnq.1", part: "wa-harness", q: "An agent does well in your colleague's tool and badly in yours. Both use the same model with the same settings. Where do you look?", o: [
     ["At what surrounds the model: tools, instructions, checks and what is in the context.", "The model is the same, so the difference must be there.", true],
     ["At the model. One of the two providers must have changed it.", "Possible, but rare. First compare what you control."],
@@ -216,7 +216,7 @@ const parts: Part[] = [
 
   { id: "wa-snquiz", nav: "Quiz", title: "Quiz: senior level", body: <>
     <p className="lead">Here the tempting answer often sounds modern. Look for the one that you could defend in front of a team.</p>
-    <Quiz prefix="wasnq." questions={quiz} names={{ "wa-harness": "The harness", "wa-long": "Long work", "wa-flows": "Workflows", "wa-several": "Several agents", "wa-models": "Several models", "wa-measure": "Does it help?", "wa-cost": "Cost", "wa-alone": "Without you" }} />
+    <Quiz questions={quiz} names={{ "wa-harness": "The harness", "wa-long": "Long work", "wa-flows": "Workflows", "wa-several": "Several agents", "wa-models": "Several models", "wa-measure": "Does it help?", "wa-cost": "Cost", "wa-alone": "Without you" }} />
   </> },
 
   { id: "wa-snproject", nav: "Project", title: "One agent against several", keep: "Done when you have a table with numbers, and a decision that you can explain with it.", body: <>
