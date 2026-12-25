@@ -1,4 +1,4 @@
-/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | db4 | misc> */
+/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | db4 | gym | misc> */
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -140,7 +140,7 @@ async function front() {
   await home();
   await says(".total", `1 of ${total} parts`);
   await says(".hero .row", "Continue: ");
-  await says(".courses li:nth-child(3)", "1 of 37 parts, 0 of 15 exercises");
+  await says(".courses li:nth-child(3)", "1 of 38 parts, 0 of 15 exercises");
   await says(".courses li:nth-child(1)", "Start");
   // Lesson 4 counts its own parts.
   await p.goto(`${base}#lesson-4`);
@@ -169,6 +169,7 @@ async function front() {
 /** The other sections of the track: played like a lesson, then their widgets. */
 const trackSections = {
   db1: () => lesson("db-why"),
+  gym,
   db2: () => lesson("db-pages"),
   db3: () => lesson("db-slow"),
   async db4() {
@@ -240,6 +241,62 @@ const trackSections = {
     await p.waitForSelector("text=0 of 28 terms");
   },
 };
+
+/** The story of the gym, once for each place where the first booking can be written. */
+async function gym() {
+  for (const [i, viewport] of [{ width: 1000, height: 800 }, { width: 375, height: 740 }, { width: 1000, height: 800 }].entries()) {
+    const p = await open({ viewport, colorScheme: i === 1 ? "dark" : "light" });
+    await p.goto(`${base}#db-gym`);
+    const box = "[data-walk=gym]";
+    let n = 0;
+    const press = (name) => p.click(`${box} button:text-is("${name}")`);
+    const next = async (name) => {
+      if (await tooWide(p) > 0) errors.push(`gym, screen ${n + 1} is too wide`);
+      if (shots && i < 2) await p.screenshot({ path: `${shots}/gym-${i}-${n}.png`, fullPage: true });
+      n++;
+      if (name) await press(name);
+    };
+    await p.waitForSelector(box);
+    if (await p.locator(".keep").count()) errors.push("gym: the answer is visible on the first screen");
+    if (await p.isEnabled(`${box} button:text-is("The next morning")`)) errors.push("gym: goes on without a guess");
+    await press(["Next to Sara", "Next to Yoga", "I do not know"][i]);
+    await next("The next morning");
+    for (const way of [i === 1 ? "Write Omar in place of Sara" : "Write Boxing in place of Yoga", "Add a second column", "Write both into the box"]) await press(way);
+    await p.waitForSelector(`text=${i === 1 ? "Sarah" : "Yoga for kids"}`);
+    await next("So what is wrong here?");
+    await press("Sara");
+    if (await p.isEnabled(`${box} button:text-is("Give it a home")`)) errors.push("gym: the wrong word is enough");
+    await press("books");
+    await next("Give it a home");
+    await press("Mia, number 3");
+    await press("Yoga, number 10");
+    await p.waitForSelector("text=Look at the sentence again");
+    for (const [who, what] of [["Sara, number 1", "Yoga, number 10"], ["Sara, number 1", "Boxing, number 11"], ["Omar, number 2", "Yoga, number 10"]]) { await press(who); await press(what); }
+    await p.waitForSelector("text=Three bookings, three rows.");
+    await next("Does it hold?");
+    for (const q of ["How many people come to Yoga?", "Which classes does Sara have?", "Sara cancels Boxing"]) await press(q);
+    await next("One more thing");
+    await press("In members");
+    await press("In bookings");
+    await next("Now the name");
+    await next("Use it somewhere else");
+    for (const pair of await p.$$("[data-pair]")) for (const b of await pair.$$("button:first-child")) await b.click();
+    if (await p.locator("text=But usually it is different").count() !== 2) errors.push("gym: two of the four pairs should be different");
+    await next("Let the real database try");
+    await sql(p, await p.waitForSelector("[data-sql=gym]"));
+    await p.reload();
+    await p.waitForSelector("text=Now in a real database");
+    await next("One last thing");
+    await p.fill("#explain", "Each booking is its own thing and needs its own row.");
+    await press("Compare with my answer");
+    await p.waitForSelector("text=One way to say it");
+    await next();
+    if (await p.locator(".keep").count() !== 1) errors.push("gym: the sentence to remember is missing at the end");
+    await press("Start the story again");
+    await p.waitForSelector("text=Then the phone rings");
+  }
+  console.log("gym: played three times");
+}
 
 /** Tries every choice of a design. The good ones come last, so at the end nothing may break. */
 async function designer(p, el) {
@@ -392,7 +449,7 @@ async function phone(colorScheme) {
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-pages", "db-slow", "db-ask"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {

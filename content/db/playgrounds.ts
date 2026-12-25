@@ -130,4 +130,31 @@ insert into nights select 12, d::date, 1 from generate_series('2026-08-10'::date
     { name: "Somebody else, from the 12th", sql: "-- Booking 2 wants the nights 12, 13 and 14\ninsert into nights\nselect 12, d::date, 2 from generate_series('2026-08-12'::date, '2026-08-14', '1 day') d;", fails: "duplicate key value violates unique constraint" },
     { name: "One day later", sql: "insert into nights\nselect 12, d::date, 2 from generate_series('2026-08-13'::date, '2026-08-14', '1 day') d;\nselect booking_id, min(night) as first_night, count(*) as nights from nights group by 1 order by 1;" },
   ] },
+  gym: { setup: `create table members (id int primary key, name text not null);
+create table classes (id int primary key, name text not null, starts text not null);
+create table bookings (
+  member_id int not null references members,
+  class_id int not null references classes,
+  booked_on date not null default current_date,
+  primary key (member_id, class_id)
+);
+insert into members values (1, 'Sara'), (2, 'Omar'), (3, 'Mia');
+insert into classes values (10, 'Yoga', 'Mon 18:00'), (11, 'Boxing', 'Tue 19:00');
+insert into bookings (member_id, class_id) values (1, 10), (1, 11), (2, 10);`, examples: [
+    { name: "Who comes to Yoga?", sql: `-- This is how the table was made:
+-- create table bookings (
+--   member_id int not null references members,
+--   class_id int not null references classes,
+--   booked_on date not null default current_date,
+--   primary key (member_id, class_id)
+-- );
+
+select members.name
+from bookings
+join members on members.id = bookings.member_id
+where bookings.class_id = 10
+order by members.name;`, shows: ["Omar", "Sara"] },
+    { name: "Sara presses the button twice", sql: "-- The page was slow, so she pressed again.\ninsert into bookings (member_id, class_id) values (1, 10);", fails: "duplicate key value violates unique constraint" },
+    { name: "Mia books Boxing", sql: "insert into bookings (member_id, class_id) values (3, 11);\n\nselect members.name, classes.name as class\nfrom bookings\njoin members on members.id = bookings.member_id\njoin classes on classes.id = bookings.class_id\norder by 1, 2;", shows: ["Mia Boxing"] },
+  ] },
 };

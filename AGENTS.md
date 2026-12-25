@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `gym` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -48,11 +48,12 @@ Separate from the lessons, without a number. Five sections: self-test, general, 
 
 ## The track "Databases"
 
-Four sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `design.tsx`. Ids start with `db-`. By the owner's wish it has no quiz yet; quizzes and recommendations come later.
+Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `design.tsx`, and `tables.tsx`, a sample of a new way to teach. Ids start with `db-`. By the owner's wish it has no quiz yet; quizzes and recommendations come later.
 
 - A real Postgres (PGlite) runs in the page. `npm run pg` copies it to `public/pg`, which is generated and not in git. `lib/pg/engine.ts` is used by the page and by the tests.
 - `seed.ts`: the practice shop, the same data every time. **If you change it, all numbers of pages in the text change.** `playgrounds.ts`: every example in the text, with the numbers that the text mentions. `labs.ts`: the SQL exercises. `tests/sql.test.ts` runs all of it.
 - Never write a number of pages in the text that is not measured there. PGlite has one connection, so scenes with two people are recorded with a real server (`Sessions`).
+- `components/gym.tsx` is that sample: one story, one idea on each screen, a guess before each explanation, and the name of the idea at the end. The owner prefers this to text that reads like documentation. Ask what they thought of it before you write more.
 - The section "Choose and design" is about decisions, not queries. `designs.ts`: the four systems, with exactly one choice that works for each decision, and tables that the tests create. `components/design.tsx`: its widgets.
 - A host needs `wasm-unsafe-eval` in its security policy, if it has one.
 - Courses are listed in `courses` in `components/course.tsx`. The next ones are named in `planned` there.
