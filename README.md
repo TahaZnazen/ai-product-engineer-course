@@ -12,6 +12,7 @@ An interactive course on building AI products. Lessons, quizzes and code exercis
 - `content/lessonN.tsx` holds the text and quizzes, `content/labs/lessonN.ts` the exercises and their tests.
 - `content/agents*.tsx`, `content/habits.ts` and `content/terms.ts` hold the separate track "Working with agents" and its self-test.
 - `content/db/` holds the course about databases. A real Postgres runs in the page with [PGlite](https://github.com/electric-sql/pglite), Apache licence.
+- `content/system/` holds the course about system design.
 - `content/backend/` holds the course about backend work. The small server that answers in the page is `content/backend/server.ts`.
 - `content/snippets.ts` holds the code samples. `node scripts/check-snippets.ts` checks them against the real packages.
 - `node tests/play.e2e.mjs out 1` plays lesson 1 like a learner (needs Playwright, and `node scripts/relative.ts` after the build).

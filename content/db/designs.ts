@@ -1,4 +1,5 @@
 import { backendDesigns } from "../backend/designs.ts";
+import { systemDesigns } from "../system/designs.ts";
 
 /** The four systems to design. Each choice says what happens then. tests/sql.test.ts runs every `tables`. */
 export type Grade = "works" | "price" | "breaks";
@@ -7,6 +8,7 @@ export type Design = { decisions: { q: string; o: Choice[] }[]; sketch: string[]
 
 export const designs: Record<string, Design> = {
   ...backendDesigns,
+  ...systemDesigns,
   shop: {
     decisions: [
       { q: "Where do orders, payments and stock live?", o: [

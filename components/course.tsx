@@ -8,6 +8,7 @@ import { labs } from "@/content/labs";
 import { lesson1 } from "@/content/lesson1";
 import { lesson2 } from "@/content/lesson2";
 import { lesson3 } from "@/content/lesson3";
+import { system } from "@/content/system/course";
 import { ThemeButton, useMode } from "@/components/theme";
 import { save, useProgress } from "@/lib/progress";
 import type { Part, Track } from "@/content/types";
@@ -28,11 +29,12 @@ const courses: Track[] = [
   { name: "Working with agents", short: "Agents", page: "agents", about: "How to use Claude, Claude Code and other agents well in daily work. Start here at any time.", last: "lastAgents", ids: "wa-", sections },
   databases,
   backend,
+  system,
 ];
 const steps = courses.flatMap((c) => { const all = c.sections.flatMap((s) => s.parts.map((p) => ({ ...p, section: s, course: c }))); return all.map((p, i) => ({ ...p, prev: all[i - 1], next: all[i + 1] })); });
 const exercises = Object.keys({ ...labs, ...sqlLabs });
 const owner = (exercise: string) => courses.find((c) => c.ids && exercise.startsWith(c.ids)) ?? courses[0]!;
-const planned = ["System design: scaling, trade-offs, practice cases", "Frontend: browser, rendering, state, performance"];
+const planned = ["Frontend: browser, rendering, state, performance"];
 
 const onHash = (f: () => void) => { addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); };
 const useHash = () => useSyncExternalStore(onHash, () => location.hash.slice(1), () => "");

@@ -121,7 +121,7 @@ async function front() {
   const total = +(await p.innerText(".total")).match(/of (\d+)/)[1];
   await says(".total", `0 of ${total} parts`);
   let listed = 0;
-  for (const page of ["lessons", "agents", "databases", "backend"]) {
+  for (const page of ["lessons", "agents", "databases", "backend", "system"]) {
     await p.click(`.courses h3 a[href="#${page}"]`);
     await p.waitForSelector(".section");
     const links = await p.$$eval(".section li a", (a) => a.map((x) => x.getAttribute("href")));
@@ -182,6 +182,10 @@ const trackSections = {
   be8: () => Promise.all(integration.map((id) => story(id, 1))),
   be9: () => Promise.all(architecture.map((id) => story(id, 0))),
   be10: () => Promise.all(architecture.map((id) => story(id, 1))),
+  sd1: () => Promise.all(systemBlocks.map((id) => story(id, 0))),
+  sd2: () => Promise.all(systemBlocks.map((id) => story(id, 1))),
+  sd3: () => Promise.all(systemCases.map((id) => story(id, 0))),
+  sd4: () => Promise.all(systemCases.map((id) => story(id, 1))),
   db2: () => lesson("db-pages"),
   db3: () => lesson("db-slow"),
   async db4() {
@@ -261,6 +265,8 @@ const performance = ["be-latency", "be-loop", "be-limits", "be-races", "be-pools
 const operations = ["be-config", "be-tests", "be-pipeline", "be-deploy", "be-observe", "be-incident"];
 const integration = ["be-webhooks", "be-uploads", "be-realtime", "be-stream", "be-events"];
 const architecture = ["be-styles", "be-structure", "be-case-pay", "be-case-notify", "be-case-docs"];
+const systemBlocks = ["sd-method", "sd-estimate", "sd-available", "sd-replicate", "sd-shard", "sd-ids", "sd-edge"];
+const systemCases = ["sd-short", "sd-feed", "sd-drive", "sd-gateway", "sd-runner"];
 async function story(id, i) {
   const p = await open({ viewport: i ? { width: 375, height: 740 } : { width: 1000, height: 800 }, colorScheme: i ? "dark" : "light" });
   await p.goto(`${base}#${id}`);
@@ -461,12 +467,12 @@ async function phone(colorScheme) {
   await p.waitForSelector(".courses");
   if (await tooWide(p) > 0) errors.push("home is too wide on a phone");
   if (shots) await p.screenshot({ path: `${shots}/m-${colorScheme}-home.png`, fullPage: true });
-  for (const page of ["lessons", "agents", "databases", "backend"]) {
+  for (const page of ["lessons", "agents", "databases", "backend", "system"]) {
     await p.goto(`${base}#${page}`);
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "sd-method", "sd-short"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {
