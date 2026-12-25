@@ -21,7 +21,7 @@ const Short = () => <Story id="p-case-short" screens={[
   </> },
   { h: "The numbers", need: ["load"], next: "Decide", body: <>
     <p>100 million links per month are about 40 per second. With 100 clicks each: how many redirects per second?</p>
-    <Guess k="load" right={1} o={[
+    <Guess k="load" right={1} inOrder o={[
       ["About 400", <p key="1">Multiply again: 40 links per second with 100 clicks each.</p>],
       ["About 4,000", <p key="2">Yes, and perhaps 20,000 at peak. One lookup by key each. That's a job for a cache, and 80% or more of the clicks will hit a small number of links.</p>],
       ["About 400,000", <p key="3">Two zeros too many.</p>]]} />
@@ -57,7 +57,7 @@ const Feed = () => <Story id="p-case-feed" screens={[
   </> },
   { h: "The numbers", need: ["fan"], next: "Decide", body: <>
     <p>200 million × 2 per week are about 660 posts per second. Each one is added to the lists of 300 followers on average. How many list entries per second?</p>
-    <Guess k="fan" right={2} o={[
+    <Guess k="fan" right={2} inOrder o={[
       ["About 2,000", <p key="1">660 × 300 is much more.</p>],
       ["About 20,000", <p key="2">One zero is missing: 660 posts, each for 300 people.</p>],
       ["About 200,000", <p key="3">Yes. It sounds like a lot, but these are small writes to memory that can be divided well. This multiplication is called <b>fan-out</b>. The problem is a single post by an account with 50 million followers: at this speed, it alone occupies everything for four minutes.</p>]]} />
@@ -83,7 +83,7 @@ const Drive = () => <Story id="p-case-drive" screens={[
     <p><b>"Design a service like Dropbox."</b> Files on several devices, always the same everywhere. The difficult part isn't the storage. What is it?</p>
     <Guess k="ask" right={1} o={[
       ["To store petabytes", <p key="1">Object storage solves that. You pay for it and don't build it.</p>],
-      ["To agree on the current state when devices are offline", <p key="2">Yes. A laptop works on a plane, a phone deletes a folder, a colleague renames it. Later, everybody must see the same, and nobody may lose work.</p>],
+      ["To agree on one state", <p key="2">Yes, also when devices are offline. A laptop works on a plane, a phone deletes a folder, a colleague renames it. Later, everybody must see the same, and nobody may lose work.</p>],
       ["To show previews of all file types", <p key="3">Work, but no design problem: a job per file.</p>]]} />
     <p>Assume: 50 million users, 100,000 files per active user at most, files up to 50 GB, works offline, old versions for 30 days.</p>
   </> },
@@ -132,7 +132,7 @@ const Gateway = () => <Story id="p-case-gateway" screens={[
   </> },
   { h: "The numbers", need: ["load"], next: "Decide", body: <>
     <p>3 million calls per day are 35 per second, and 100 at peak. An answer takes 10 seconds on average. How many calls are open at the same time at peak?</p>
-    <Guess k="load" right={2} o={[
+    <Guess k="load" right={2} inOrder o={[
       ["100", <p key="1">That's how many begin per second.</p>],
       ["350", <p key="2">That's the value for the average load.</p>],
       ["1,000", <p key="3">Yes: 100 × 10 (Little's law). For a gateway that only passes on data, 1,000 open connections are easy. So it needs little CPU, and its important properties are availability and not adding any delay.</p>]]} />
@@ -159,7 +159,7 @@ const Runner = () => <Story id="p-case-runner" screens={[
   </> },
   { h: "The numbers", need: ["load"], next: "Decide", body: <>
     <p>2,000 tasks per day, most of them within 8 hours, 20 minutes each. How many run at the same time?</p>
-    <Guess k="load" right={1} o={[
+    <Guess k="load" right={1} inOrder o={[
       ["About 10", <p key="1">Calculate: 2,000 ÷ 8 hours = 250 per hour.</p>],
       ["About 80", <p key="2">Yes: 250 per hour × ⅓ hour. At peak perhaps 200. So 200 isolated machines that mostly wait for a model. That is why it's worth pausing them.</p>],
       ["About 2,000", <p key="3">Only if all began in the same moment.</p>]]} />

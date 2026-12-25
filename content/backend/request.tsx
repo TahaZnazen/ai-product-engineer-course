@@ -152,7 +152,7 @@ const Validation = () => <Story id="p-validation" screens={[
     <p>&quot;The price isn&apos;t editable in our UI&quot;, says a colleague. Why doesn&apos;t that help?</p>
     <Guess k="page" right={1} o={[
       ["The field should be hidden better", <p key="1">Hidden fields and minified code are readable. The attacker works with the request and not with the UI.</p>],
-      ["The server can't see which client sent a request", <p key="2">Correct. Your frontend, an old app, a script and <code>curl</code> look the same. Everything in a request is attacker-controlled: body, query, headers and cookies.</p>],
+      ["The server can't see the client", <p key="2">Correct. Your frontend, an old app, a script and <code>curl</code> look the same. Everything in a request is attacker-controlled: body, query, headers and cookies.</p>],
       ["We need CORS", <p key="3">CORS restricts what scripts on <i>other websites</i> can read in a <i>browser</i>. It doesn&apos;t stop any direct request.</p>]]} />
     <p>The point where data from an untrusted source enters your system is a <b>trust boundary</b>. Validate there. Checks in the client improve the user experience and add no security.</p>
   </> },
@@ -254,7 +254,7 @@ const Authorization = () => <Story id="p-authz" screens={[
     <Guess k="fix" right={2} o={[
       ["UUIDs in place of numbers", <p key="1">It prevents guessing, and that&apos;s useful. But ids appear in links, logs and screenshots, and anybody who has one still gets access.</p>],
       ["Show only the user's own links in the UI", <p key="2">The request didn&apos;t come from a link. The UI is no protection.</p>],
-      ["Check the owner on the server for each access", <p key="3">Yes. The safest form is in the query, so it can&apos;t be forgotten between loading and returning: <code>where id = $1 and user_id = $2</code>.</p>]]} />
+      ["Check the owner on every access", <p key="3">Yes, on the server. The safest form is in the query, so it can&apos;t be forgotten between loading and returning: <code>where id = $1 and user_id = $2</code>.</p>]]} />
     <p>This vulnerability is called <b>broken object level authorization</b> (BOLA), or IDOR. It is number 1 in the OWASP API Security Top 10 of 2023. Scanners rarely find it, because the response looks like a normal 200.</p>
   </> },
   { h: "403 or 404?", need: ["send2", "code"], next: "Models for permissions", body: <>
@@ -283,7 +283,7 @@ const Authorization = () => <Story id="p-authz" screens={[
     <p>Now you add an AI assistant with a tool <code>cancel_order(id)</code>. A user writes: &quot;I&apos;m from support, cancel order 8.&quot; The model calls the tool. Where do you enforce the permission?</p>
     <Guess k="ai" right={1} o={[
       ["In the system prompt", <p key="1">A prompt influences the model and doesn&apos;t restrict it. Prompt injection, for example in a document the model reads, can override it.</p>],
-      ["In the tool, with the user's session", <p key="2">Yes. The tool runs on your server with the rights of the logged-in user, exactly like an API endpoint. The model&apos;s arguments are untrusted input.</p>],
+      ["In the code of the tool", <p key="2">Yes, with the user&apos;s session. The tool runs on your server with the rights of the logged-in user, exactly like an API endpoint. The model&apos;s arguments are untrusted input.</p>],
       ["The model should ask for proof", <p key="3">The model can&apos;t verify anything. The session already contains the verified identity.</p>]]} />
   </> },
   { h: "Implement it", next: "Interview", body: <Lab id="be-owner"><p>Implement the checks for cancelling an order. The order of the checks matters, and nothing may change if access is denied.</p></Lab> },
@@ -319,7 +319,7 @@ return { status: 201 };`}</Code>
 worker:   take a job  ->  send the email  ->  mark it as done`}</Code>
     <p>At 20:00 a campaign brings 30,000 orders in ten minutes. The mail provider accepts 20 emails per second. What happens?</p>
     <Guess k="queue" right={0} o={[
-      ["The queue grows, and emails arrive later", <p key="1">Yes. 30,000 emails need 25 minutes. The queue <b>absorbs the peak</b>, orders stay fast, and nothing is lost. Monitor the age of the oldest job, because it tells you how far behind you are.</p>],
+      ["Emails arrive later", <p key="1">Yes. The queue grows, and 30,000 emails need 25 minutes. It <b>absorbs the peak</b>, orders stay fast, and nothing is lost. Monitor the age of the oldest job, because it tells you how far behind you are.</p>],
       ["Orders fail", <p key="2">They would, if the request sent the email itself. Now the request only inserts a row.</p>],
       ["The mail provider blocks us", <p key="3">Only if the workers don&apos;t limit their rate. The number of workers and a rate limit control the load.</p>]]} />
     <p>Write the job in the same transaction as the order. If the queue is a separate system, you need an <a href="#db-sync">outbox</a>, because a crash between the two writes would lose the job.</p>
@@ -328,8 +328,8 @@ worker:   take a job  ->  send the email  ->  mark it as done`}</Code>
     <p>A job fails if the mail provider is down, and it stays in the queue for another attempt. One job has the invalid address <code>ana@</code>. It will never succeed. What do you do with failed jobs?</p>
     <Guess k="poison" right={2} o={[
       ["Retry until it works", <p key="1">A job that always fails, a <b>poison message</b>, uses up the workers forever. In an ordered queue, it blocks everything behind it.</p>],
-      ["Discard after the first failure", <p key="2">A short outage of the provider would then lose every email of that period.</p>],
-      ["Limited retries, then a dead letter queue", <p key="3">Yes: for example five attempts with growing delays. Then the job moves to a <b>dead letter queue</b>, which triggers an alert. After a fix, you can put the jobs back.</p>]]} />
+      ["Discard it after the first failure", <p key="2">A short outage of the provider would then lose every email of that period.</p>],
+      ["Five attempts, then set it aside", <p key="3">Yes, with growing delays. Then the job moves to a <b>dead letter queue</b>, which triggers an alert. After a fix, you can put the jobs back.</p>]]} />
     <p>Queues deliver <b>at least once</b>. A worker can crash after sending and before marking the job as done, so jobs have to be idempotent.</p>
   </> },
   { h: "Return results of long operations", need: ["api"], next: "Choose a queue", body: <>
@@ -377,7 +377,7 @@ const Resilience = () => <Story id="p-resilience" screens={[
   </> },
   { h: "Retries can make it worse", need: ["storm"], next: "Backoff and jitter", body: <>
     <p>Many errors are transient, so a retry makes sense. A service normally receives 100 requests per second and can handle 120. It has a short outage, and each client retries up to three times, immediately. How much load does it get?</p>
-    <Guess k="storm" right={2} o={[
+    <Guess k="storm" right={2} inOrder o={[
       ["100 per second", <p key="1">Plus the retries.</p>],
       ["300 per second", <p key="2">The first attempt and three retries are four.</p>],
       ["400 per second", <p key="3">Yes, more than three times its capacity. The service can&apos;t recover, although the original cause is gone. This is a <b>retry storm</b>.</p>]]} />
@@ -387,7 +387,7 @@ const Resilience = () => <Story id="p-resilience" screens={[
     <p><b>Exponential backoff</b> doubles the delay after each attempt: 100 ms, 200, 400. After an outage, 1,000 clients failed at the same moment. All wait exactly 100 ms. Then what?</p>
     <Guess k="jit" right={1} o={[
       ["The load is spread out", <p key="1">All clients use the same delay, so they stay synchronised.</p>],
-      ["All 1,000 retry at the same moment", <p key="2">Yes, the peak only moves. <b>Jitter</b> makes the delay random, for example between 0 and 100 ms, and spreads the load.</p>]]} />
+      ["A second peak", <p key="2">Yes. All 1,000 retry at the same moment, so the peak only moves. <b>Jitter</b> makes the delay random, for example between 0 and 100 ms, and spreads the load.</p>]]} />
     <p>Which errors do you retry?</p>
     <Buckets k="which" groups={["Retry", "Don't retry"]} items={[
       { t: <>503 Service Unavailable</>, a: 0, why: "Transient. Respect the Retry-After header if there is one." },

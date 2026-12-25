@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { EditorView } from "codemirror";
+import { useOpen } from "@/components/open";
 import { labs } from "@/content/labs/index.ts";
 import { save, useProgress } from "@/lib/progress";
 import { sqlLabs } from "@/content/db/labs.ts";
@@ -20,6 +21,7 @@ function LabView({ id, children, lab, test, language }: { id: string; children: 
   const [hints, setHints] = useState(0);
   const [answer, showAnswer] = useState(false);
   const passed = useProgress().passed[id];
+  useOpen(id, "exercise", passed ? 0 : 1);
 
   async function go() {
     set("running");

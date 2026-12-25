@@ -1,38 +1,53 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Aloud } from "@/components/blocks";
+import { Aloud, mixed } from "@/components/blocks";
+import { AllOpen, useOpen } from "@/components/open";
 import { clearPicks, pick, useProgress } from "@/lib/progress";
 
 /** One screen. The widgets named in `need` must be finished before the reader can go on. */
 export type Screen = { h: string; need?: string[]; next?: string; body: ReactNode };
 export type Cell = string | number;
 const Id = createContext("");
+/** Inside a story only its steps count, so its questions and exercises report to nobody. */
+const ignore = () => {};
 
 /** What the reader did in a widget is kept in the progress, under dbw.<story>.<widget>. */
 export function useMine(k: string) {
   const key = `dbw.${useContext(Id)}.${k}`;
   const { picks } = useProgress();
-  return { value: picks[key], set: (n: number) => pick(key, n), ok: picks[`${key}.ok`] === 1, done: () => pick(`${key}.ok`, 1), clear: () => clearPicks(key) };
+  /** Only the first choice counts, and only for a widget that was still untouched. */
+  const first = (right: boolean, name = key) => { if (picks[name] === undefined && picks[`${name}.try1`] === undefined) pick(`${name}.try1`, right ? 1 : 0); };
+  return { value: picks[key], set: (n: number) => pick(key, n), first, ok: picks[`${key}.ok`] === 1, done: () => pick(`${key}.ok`, 1), clear: () => clearPicks(key) };
 }
 
-/** A part in small steps. The reader predicts or tries something before each explanation. */
+/** How often the first choice was right in one story: [right, all]. Choices from before this was counted are left out. */
+export function firstTries(id: string, picks: Record<string, number>) {
+  const all = Object.keys(picks).filter((k) => k.startsWith(`dbw.${id}.`) && k.endsWith(".try1"));
+  return [all.filter((k) => picks[k] === 1).length, all.length] as const;
+}
+
+/** A part in small steps. The reader predicts or tries something before each explanation. It is complete when the last step was reached. */
 export function Story({ id, screens }: { id: string; screens: Screen[] }) {
   const { picks } = useProgress();
   const n = Math.min(picks[`dbw.${id}.step`] ?? 0, screens.length - 1);
   const title = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   useEffect(() => { if (moved.current) { title.current?.scrollIntoView({ block: "start" }); title.current?.focus({ preventScroll: true }); } }, [n]);
-  const move = (to: number) => { moved.current = true; pick(`dbw.${id}.step`, to); };
+  const last = screens.length - 1;
+  const move = (to: number) => { moved.current = true; pick(`dbw.${id}.step`, to); if (to === last) pick(`dbw.${id}.end`, 1); };
+  useOpen(id, "step", n === last || picks[`dbw.${id}.end`] === 1 ? 0 : last - n);
+  const [right, tries] = firstTries(id, picks);
   const s = screens[n]!;
   const ok = (s.need ?? []).every((k) => picks[`dbw.${id}.${k}.ok`] === 1);
-  return <Id.Provider value={id}><div className="panel walk" data-walk={id}>
+  return <Id.Provider value={id}><AllOpen.Provider value={ignore}><div className="panel walk" data-walk={id}>
     <div className="steps" role="img" aria-label={`Screen ${n + 1} of ${screens.length}`}>{screens.map((x, i) => <i key={x.h} className={i <= n ? "on" : ""} />)}</div>
     <h2 ref={title} tabIndex={-1}>{s.h}</h2>
     <div key={n} className="screen">{s.body}</div>
+    {n === last && tries > 0 && <p className="small" data-first>Right at the first try: {right} of {tries}</p>}
     <div className="row"><button disabled={n === 0} onClick={() => move(n - 1)}>Back</button>
-      {n < screens.length - 1 ? <button className="go" data-next disabled={!ok} onClick={() => move(n + 1)}>{s.next ?? "Go on"}</button> : <button data-again onClick={() => { moved.current = true; clearPicks(`dbw.${id}.`); }}>Start again</button>}
+      {n < last ? <button className="go" data-next disabled={!ok} onClick={() => move(n + 1)}>{s.next ?? "Go on"}</button> : <button data-again onClick={() => { moved.current = true; clearPicks(`dbw.${id}.`); }}>Start again</button>}
       {!ok && <span className="small">Try it first.</span>}</div>
-  </div></Id.Provider>;
+  </div></AllOpen.Provider></Id.Provider>;
 }
 
 /** A small table. Cells in `hit` are marked. */
@@ -41,11 +56,14 @@ export function Rows({ name, head, rows, hit = () => false }: { name: string; he
     <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={hit(r, j) ? "hit" : ""}>{c === "" ? " " : c}</td>)}</tr>)}</tbody></table></div></div>;
 }
 
-/** Take a guess. Each choice gets its own reaction. With `right`, the reader goes on when it is found. */
-export function Guess({ k, o, right, big }: { k: string; o: [string, ReactNode][]; right?: number; big?: boolean }) {
-  const { value, set, done } = useMine(k);
+/** Take a guess. Each choice gets its own reaction. With `right`, the reader goes on when it is found.
+ * The choices are mixed on screen, and what is stored is the place in `o`. With `inOrder` they stay as written: for a series of numbers. */
+export function Guess({ k, o, right, big, inOrder }: { k: string; o: [string, ReactNode][]; right?: number; big?: boolean; inOrder?: boolean }) {
+  const { value, set, first, done } = useMine(k);
+  const story = useContext(Id);
+  const order = inOrder ? o.map((_, i) => i) : mixed(`${story}.${k}`, o.length);
   return <div data-guess style={{ display: "grid", gap: 14 }}>
-    <div className={`row ${big ? "sentence" : ""}`}>{o.map(([name], i) => <button key={name} aria-pressed={value === i} onClick={() => { set(i); if (right === undefined || right === i) done(); }}>{name}</button>)}</div>
+    <div className={`row ${big ? "sentence" : ""}`}>{order.map((i) => <button key={i} aria-pressed={value === i} onClick={() => { if (right !== undefined) first(right === i); set(i); if (right === undefined || right === i) done(); }}>{o[i]![0]}</button>)}</div>
     <div aria-live="polite">{value !== undefined && <div className="pop says" key={value}>{o[value]?.[1]}</div>}</div>
   </div>;
 }
@@ -60,10 +78,10 @@ export type Item = { t: ReactNode; g?: string[]; a: number; why: string };
 /** Where does each thing belong? The answer can be changed. `g` in an item replaces the common groups. */
 export function Buckets({ k, groups = [], items }: { k: string; groups?: string[]; items: Item[] }) {
   const { picks } = useProgress();
-  const { done } = useMine(k);
+  const { first, done } = useMine(k);
   const key = `dbw.${useContext(Id)}.${k}`;
   const mine = items.map((_, i) => picks[`${key}.${i}`]);
-  const choose = (i: number, j: number) => { pick(`${key}.${i}`, j); if (mine.every((m, n) => n === i || m !== undefined)) done(); };
+  const choose = (i: number, j: number) => { first(j === items[i]!.a, `${key}.${i}`); pick(`${key}.${i}`, j); if (mine.every((m, n) => n === i || m !== undefined)) done(); };
   return <div data-buckets>{items.map((it, i) => { const g = it.g ?? groups; return (
     <div className="q" key={i}><div>{it.t}</div><div className="row">{g.map((x, j) => <button key={x} aria-pressed={mine[i] === j} onClick={() => choose(i, j)}>{x}</button>)}</div>
       <div aria-live="polite">{mine[i] !== undefined && <><b className={mine[i] === it.a ? "fine" : ""}>{mine[i] === it.a ? "Correct." : `Better: "${g[it.a]}".`}</b> {it.why}</>}</div></div>); })}</div>;

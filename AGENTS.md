@@ -37,6 +37,15 @@ Nothing finds a new lesson by itself. Change all of these:
 - A new course: a `Track` object, a `last…` field in `lib/progress.ts` and `content/types.ts`, an entry in `courses`, and its page in `front()` and `phone()` in `tests/play.e2e.mjs`.
 - `recent` in the progress is the last open part of any course. Lesson 4 is one entry, and its 11 parts are counted from its own storage (`lesson4`).
 
+## When a part counts as done
+
+The last link of a part always works. It marks the part only when nothing in it is open, and otherwise a line next to it says what is missing (`components/open.tsx`).
+
+- A part in steps (`Story`): the reader reached the last step once.
+- Any other part: every question is answered (right or wrong), every decision is made, and every exercise passes. A part with only text is done with the link.
+- A new widget with questions reports what is open with `useOpen`. Inside a `Story` nothing reports except its steps.
+- `Guess` and `Buckets` keep whether the first choice was right (`….try1`). The last step shows the sum, and "Start again" clears it.
+
 ## The track "Working with agents"
 
 Separate from the lessons, without a number. Five sections: self-test, general, Claude Code, senior level, interview.
@@ -79,7 +88,7 @@ Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `d
 - Learner code runs in a Web Worker built from `lib/runner/worker.ts` into `public/runner.js`. That file is generated and not in git. Exercises can import only `zod`. To allow another package, add it in the worker and in `tests/labs.test.ts`.
 - Do not use `eval` or `new Function` in the app. Strict hosts block them. The worker gets its code through a blob.
 - Progress lives in localStorage under `course-v1`, keyed by part, question and exercise ids. If you rename an id, learners lose that progress.
-- Answers are mixed on screen, so the right one can stay first in the source. Never write "the first answer" in an explanation.
+- Answers are mixed on screen, so the right one can stay first in the source. Never write "the first answer" in an explanation. This is also true for `Guess`. Only a series of numbers keeps its order, with `inOrder`.
 - Links between parts are plain hashes (`#l2-schema`). There is no router.
 - In JSX, a string prop that contains `\"` breaks the build. Use `q={"..."}`.
 

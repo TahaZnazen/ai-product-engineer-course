@@ -10,6 +10,7 @@ import { lesson1 } from "@/content/lesson1";
 import { lesson2 } from "@/content/lesson2";
 import { lesson3 } from "@/content/lesson3";
 import { system } from "@/content/system/course";
+import { AllOpen, missing, useAllOpen } from "@/components/open";
 import { ThemeButton, useMode } from "@/components/theme";
 import { save, useProgress } from "@/lib/progress";
 import type { Part, Track } from "@/content/types";
@@ -85,23 +86,31 @@ export function Course() {
   const bar = <div className="bar"><a href="#">Home</a><a href={`#${c.page}`}>{c.short}</a><span>{section.title}</span><ThemeButton /></div>;
   if (step.id === FOUR) return <><header>{bar}</header><LessonFour /></>;
 
-  const finish = () => save((p) => ({ done: { ...p.done, [step.id]: true } }));
   const go = !next ? { href: `#${c.page}`, text: "Finish, and see all parts" } : { href: `#${next.id}`, text: `Next: ${next.section === section ? next.nav : next.section.title}` };
   return <>
     <header>
       {bar}
       <nav className="parts" aria-label="Parts of this section">{section.parts.map((p, n) => <a key={p.id} href={`#${p.id}`} aria-current={p.id === step.id ? "page" : undefined} className={progress.done[p.id] ? "did" : ""}>{n + 1}. {p.nav}</a>)}</nav>
     </header>
-    <main key={step.id} id="part">
-      <h1 ref={top} tabIndex={-1}>{step.title}</h1>
-      {step.body}
-      {step.keep && <p className="keep">{step.keep}</p>}
-      <div className="turn">
-        {prev && <a className="button" href={`#${prev.id}`}>Back: {prev.nav}</a>}
-        <a className="button go" href={go.href} onClick={finish}>{go.text}</a>
-      </div>
-    </main>
+    <PartPage key={step.id} part={step} top={top} prev={prev} go={go} />
   </>;
+}
+
+/** One part. The link at the end always works, but it marks the part as done only when nothing in it is open. */
+function PartPage({ part, top, prev, go }: Top & { part: Part; prev?: Part; go: { href: string; text: string } }) {
+  const { open, report } = useAllOpen();
+  const left = missing(open), done = useProgress().done[part.id];
+  const finish = () => { if (!left) save((p) => ({ done: { ...p.done, [part.id]: true } })); };
+  return <main id="part">
+    <h1 ref={top} tabIndex={-1}>{part.title}</h1>
+    <AllOpen.Provider value={report}>{part.body}</AllOpen.Provider>
+    {part.keep && <p className="keep">{part.keep}</p>}
+    <div className="turn">
+      {prev && <a className="button" href={`#${prev.id}`}>Back: {prev.nav}</a>}
+      <a className="button go" href={go.href} onClick={finish}>{go.text}</a>
+      {left && !done && <p className="small" data-left>Not done yet: {left}. You can go on anyway.</p>}
+    </div>
+  </main>;
 }
 
 /** Lesson 4 is its own page, so it has to be told when the colours change. */
@@ -142,7 +151,7 @@ function Home({ top }: Top) {
             <div className="row"><a className="button" href={`#${(now ?? first).id}`} aria-label={`${now ? (started ? "Continue" : "Start") : "Read again"}: ${c.name}`}>{now ? (started ? "Continue" : "Start") : "Read again"}</a><a className="button" href={`#${c.page}`} aria-label={`All parts: ${c.name}`}>All parts</a></div>
           </li>))}
       </ul>
-      <p className="small">A part counts as done when you press the button at its end. Your progress stays in this browser. Nothing is sent anywhere. Colours: <a href="https://stephango.com/flexoki">Flexoki</a> by Steph Ango.</p>
+      <p className="small">A part counts as done when you press the button at its end, after the last step, or after every question is answered and every exercise passes. Your progress stays in this browser. Nothing is sent anywhere. Colours: <a href="https://stephango.com/flexoki">Flexoki</a> by Steph Ango.</p>
     </main>
   </>;
 }

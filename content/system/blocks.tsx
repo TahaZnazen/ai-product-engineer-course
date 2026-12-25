@@ -26,7 +26,7 @@ const Method = () => <Story id="p-method" screens={[
     <p>After 20 minutes, the interviewer asks a detailed question about your cache, but your design isn't finished. What do you do?</p>
     <Guess k="time" right={1} o={[
       ["Say that this comes later", <p key="1">It sounds as if you were avoiding the question. The interviewer chooses the direction.</p>],
-      ["Answer it briefly, then offer both directions", <p key="2">Yes: "Entries expire after 60 seconds, and a change deletes them. Should I go deeper here or finish the write path first?" You keep the overview, and the interviewer decides.</p>],
+      ["Answer briefly, then offer a choice", <p key="2">Yes: "Entries expire after 60 seconds, and a change deletes them. Should I go deeper here or finish the write path first?" You keep the overview, and the interviewer decides.</p>],
       ["Spend the rest of the time on the cache", <p key="3">Then nobody has seen that you can design a whole system.</p>]]} />
   </> },
   { h: "Good requirements", need: ["req"], next: "Trade-offs", body: <>
@@ -41,9 +41,9 @@ const Method = () => <Story id="p-method" screens={[
   { h: "Trade-offs", need: ["say"], next: "What seniors do differently", body: <>
     <p>A <b>trade-off</b> names what you get <i>and</i> what you pay. Which sentence shows it?</p>
     <Guess k="say" right={2} o={[
-      ["\"I'd use Redis because it's fast.\"", <p key="1">Compared with what? And what does it cost?</p>],
+      ["\"I'd keep the feed in Redis, because it's fast and all large platforms use it.\"", <p key="1">Fast compared with what? And what does it cost? Other platforms have other numbers.</p>],
       ["\"It depends.\"", <p key="2">True, and only the beginning. Say what it depends on.</p>],
-      ["\"I prepare the feed when somebody posts. Reading gets cheap, writing gets expensive, and I accept that because people read 100 times more often.\"", <p key="3">Yes: the decision, the benefit, the price, and the number that makes the price acceptable. Practise this form until it comes by itself.</p>]]} />
+      ["\"I prepare the feed: cheap reads, expensive writes, at 100 reads per write.\"", <p key="3">Yes: the decision, the benefit, the price, and the number that makes the price acceptable. Practise this form until it comes by itself.</p>]]} />
     <Rows name="a sentence that always works" head={["part", "example"]} rows={[["I choose", "one Postgres database"], ["because", "orders need transactions, 5 writes/s"], ["it costs", "one machine is the limit for writes"], ["I'd change it", "above some thousand writes/s"]]} />
   </> },
   { h: "What seniors do differently", need: ["level"], next: "Interview", body: <>
@@ -65,7 +65,7 @@ const Method = () => <Story id="p-method" screens={[
 const Estimate = () => <Story id="p-estimate" screens={[
   { h: "The problem: a solution for load that nobody has", need: ["first"], next: "Two numbers", body: <>
     <p>A team plans a booking tool for hairdressers. Expected: 10,000 salons with 30 bookings a day each. The plan contains 12 servers, Kafka and a database cluster. How many bookings per second are that?</p>
-    <Guess k="first" right={0} o={[
+    <Guess k="first" right={0} inOrder o={[
       ["About 3.5", <p key="1">Yes: 300,000 per day ÷ 86,400 seconds. Even with ten times more at peak, one small server and one database are enough. The calculation took 20 seconds and saves months.</p>],
       ["About 350", <p key="2">Divide again: 300,000 ÷ 86,400.</p>],
       ["About 3,500", <p key="3">That would be 300 million bookings a day.</p>]]} />
@@ -74,14 +74,14 @@ const Estimate = () => <Story id="p-estimate" screens={[
     <p>A day has 86,400 seconds. Calculate with <b>100,000</b>. Then one million per day is about 10 per second, or exactly 12. Peak is often 2 to 10 times the average.</p>
     <Rows name="rough orders of magnitude" head={["what", "about"]} rows={[["a simple query, data in memory", "below 1 ms"], ["a round trip in a data centre", "0.5 ms"], ["a round trip Europe to US", "100 ms"], ["one Postgres server, simple queries", "10,000 per second and more"], ["one Redis server", "100,000 per second"], ["one application server", "1,000 requests per second"], ["an LLM answer", "seconds"]]} />
     <p>These are estimates. Real values depend on hardware and queries, so say "roughly". An app has 50 million active users per day, and each opens it 10 times. How many requests per second on average?</p>
-    <Guess k="quick" right={1} o={[
+    <Guess k="quick" right={1} inOrder o={[
       ["About 500", <p key="1">500 million per day. One million per day is 10 per second.</p>],
       ["About 5,000", <p key="2">Yes: 500 million ÷ 100,000. At peak perhaps 20,000. Now a cache and several servers are worth talking about.</p>],
       ["About 50,000", <p key="3">One zero too many.</p>]]} />
   </> },
   { h: "Storage and traffic", need: ["disk"], next: "What limits the system?", body: <>
     <p>Two million photos per day, 500 kB each. How much storage per year?</p>
-    <Guess k="disk" right={2} o={[
+    <Guess k="disk" right={2} inOrder o={[
       ["About 1 TB", <p key="1">That's one day: 2 million × 0.5 MB.</p>],
       ["About 36 TB", <p key="2">Calculate again: 1 TB per day × 365.</p>],
       ["About 365 TB", <p key="3">Yes. And with three sizes per photo and copies, soon a petabyte. No database holds that: photos go to object storage, and only their addresses into the database. The rows themselves, 1 kB each, are only 730 GB per year.</p>]]} />
@@ -178,7 +178,7 @@ const Replicate = () => <Story id="p-replicate" screens={[
     <p>In a multi-leader system, two people change the title of the same document at the same moment. The rule is "last write wins". What does that mean?</p>
     <Guess k="ways" right={1} o={[
       ["Both changes are kept", <p key="1">That needs a data type made for merging, such as a CRDT. Editors for shared documents use those.</p>],
-      ["One change disappears without a message", <p key="2">Yes. And "last" depends on clocks that never agree exactly. Fine for a status, wrong for a shopping cart or a document.</p>],
+      ["One change is lost silently", <p key="2">Yes. And "last" depends on clocks that never agree exactly. Fine for a status, wrong for a shopping cart or a document.</p>],
       ["The second person gets an error", <p key="3">That would be optimistic locking, which needs one place that decides.</p>]]} />
   </> },
   { h: "Interview", body: <Interview ask="Explain the CAP theorem with an example." answer={<>"If the network between two parts of a system fails, each part has to decide: refuse requests, and stay consistent, or answer, and risk old or conflicting data. For a bank balance I'd refuse. For a shopping cart or a feed I'd answer and merge later. Without a partition, a system can offer both. Then the question is latency: waiting for the copies makes a write slower and safer. The decision is made per function and not for the whole company."</>}
@@ -254,7 +254,7 @@ const Ids = () => <Story id="p-ids" screens={[
     <p>Your invoice link is <code>/invoices/10432</code>. A customer changes it to <code>/invoices/10433</code> and sees somebody else's invoice. What's the solution?</p>
     <Guess k="guess" right={1} o={[
       ["Use random ids that can't be guessed", <p key="1">It makes it harder. But links are forwarded, appear in logs and in browser histories. An id isn't a permission.</p>],
-      ["Check on every request whether this customer may see it", <p key="2">Yes. Random ids are an additional layer. They also hide how many invoices you write: with a counter, competitors can calculate your sales from two orders.</p>],
+      ["Check the access on every request", <p key="2">Yes: may this customer see this invoice? Random ids are an additional layer. They also hide how many invoices you write: with a counter, competitors can calculate your sales from two orders.</p>],
       ["Encrypt the number in the URL", <p key="3">The same problem as with a random id.</p>]]} />
     <p>For links that work <i>without</i> login, such as "reset password", the token has to be really random, at least 128 bits, valid for a short time, and usable once. A Snowflake id or a UUID v7 isn't suitable, because parts of them can be guessed.</p>
   </> },
@@ -270,7 +270,7 @@ const Ids = () => <Story id="p-ids" screens={[
 const Edge = () => <Story id="p-edge" screens={[
   { h: "The problem: fast in Frankfurt, slow in Sydney", need: ["far"], next: "CDN", body: <>
     <p>Your servers are in Frankfurt and answer within 50 ms. A user in Sydney opens the page. A round trip takes about 280 ms. Before the first byte arrives, the browser needs DNS, a TCP connection, TLS and the request: four round trips in the worst case. How long is that?</p>
-    <Guess k="far" right={2} o={[
+    <Guess k="far" right={2} inOrder o={[
       ["About 330 ms", <p key="1">Only if a connection is already open.</p>],
       ["About 600 ms", <p key="2">Two round trips. Setting up the connection needs more.</p>],
       ["More than a second", <p key="3">Yes, about 4 × 280 + 50 ms. A faster server saves nothing here. The distance has to become shorter, or the number of round trips smaller.</p>]]} />

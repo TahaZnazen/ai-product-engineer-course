@@ -13,7 +13,7 @@ export const systemDesigns: Record<string, Design> = {
         ["302, with a short cache time", "works", "Each click reaches you or your CDN. The target can be changed, and a harmful link can be blocked within a minute."],
         ["A page with JavaScript that forwards", "breaks", "Slower for people, and link previews and programs see your page and not the target."]] },
       { q: "100 million new links per month and 100 times more clicks. Where are the links stored?", o: [
-        ["In a key-value store or in Postgres, with a cache in front", "works", "The only query is \"code to URL\". 100 million rows with 500 bytes are 50 GB per month. A small part of the links gets most of the clicks, so the cache takes most reads."],
+        ["In Postgres or a key-value store", "works", "The only query is \"code to URL\". 100 million rows with 500 bytes are 50 GB per month. A small part of the links gets most of the clicks, so a cache in front takes most reads."],
         ["Only in Redis", "breaks", "Links must live for years. Memory is expensive for data that is rarely read, and a crash can lose the last ones."],
         ["In a graph database, because links connect things", "breaks", "There's nothing to traverse. One key, one value."]] },
       { q: "Customers want to see clicks per country and day.", o: [
@@ -22,7 +22,7 @@ export const systemDesigns: Record<string, Design> = {
         ["Count in the browser with JavaScript", "breaks", "A redirect shows no page, so there's no JavaScript."]] },
       { q: "Somebody uses your service to hide phishing pages.", o: [
         ["We react to complaints", "price", "Necessary, and not enough. By then, browsers and mail providers may have blocked your whole domain, and all customers' links are dead."],
-        ["Check the target when it's created and again later, limit new accounts, block with one switch", "works", "The target can change after the check, so check again. Links of new customers can use a separate domain, which protects the main one."],
+        ["Check targets, now and later", "works", "The target can change after the first check. Also limit new accounts, and have one switch that blocks a link. Links of new customers can use a separate domain, which protects the main one."],
         ["Only allow links to known sites", "breaks", "Then the product is useless for most customers."]] },
     ],
     sketch: ["Create: API takes a number from its block, writes code and URL to the database", "Click: CDN or server looks in the cache, then in the database, answers 302", "The click goes as an event to a log. A job adds up per link, country and hour", "A second job checks targets again and sets the status to blocked"],
@@ -45,7 +45,7 @@ create table click_sums (                              -- filled from the log
       { q: "A person follows 300 accounts and opens the app. Where does the feed come from?", o: [
         ["Collect the newest posts of 300 accounts while the user waits", "price", "Simple and always fresh, good for a small product. With 20,000 opens per second, that's 6 million lookups per second."],
         ["A prepared list per person, filled when somebody posts", "price", "Reading is one lookup. But a post by an account with 50 million followers becomes 50 million writes."],
-        ["Prepared lists, but posts of very large accounts are added when reading", "works", "Cheap reads for all, and no post causes millions of writes. Twitter has described such a mixture for its timeline."]] },
+        ["Prepared lists, except for very large accounts", "works", "The posts of the large accounts are added when reading. Cheap reads for all, and no post causes millions of writes. Twitter has described such a mixture for its timeline."]] },
       { q: "What is in the prepared list?", o: [
         ["The complete posts", "breaks", "A text with 1,000 followers is stored 1,000 times. After a correction or a deletion, you have to find all copies."],
         ["Only the ids of the newest 500 posts", "works", "Small, and the posts come from a shared cache. A deleted post simply isn't found any more. Whoever scrolls further gets older ones from the database."],
@@ -56,11 +56,11 @@ create table click_sums (                              -- filled from the log
         ["Load 500 posts at once", "price", "No second request, but a long first one, mostly for nothing."]] },
       { q: "Somebody hasn't opened the app for a year. Do they need a prepared list?", o: [
         ["Yes, all people are treated the same", "price", "Often, most accounts are inactive. You'd write most entries for nobody."],
-        ["No, the list is deleted after some weeks and built again at the next visit", "works", "The first opening takes a little longer. It saves the largest part of memory and writes."],
+        ["No, build it at the next visit", "works", "The list is deleted after some weeks without a visit. The first opening then takes a little longer. It saves the largest part of memory and writes."],
         ["Delete the account", "breaks", "Inactive isn't the same as gone."]] },
       { q: "A famous post gets 20,000 likes per second.", o: [
         ["One row per like, and count(*) for the display", "breaks", "Counting millions of rows for every view stops the database."],
-        ["One row per like, and a sum that is updated every few seconds from collected events", "works", "The rows prevent double likes, the sum is for display. Nobody notices five seconds of delay."],
+        ["One row per like, and a delayed sum", "works", "The rows prevent double likes. The sum is for display and is updated every few seconds from collected events. Nobody notices five seconds of delay."],
         ["Only a counter in Redis", "price", "Fast. But \"did I like this already?\" can't be answered, and after a crash some are missing."]] },
     ],
     sketch: ["Post: API writes to the database, then an event", "Workers read the event and add the id to the lists of active followers, unless the account is very large", "Open: read the list, add posts of large accounts, load posts and counters from the cache", "Rank: a service sorts some hundred candidates", "Pictures and videos: object storage and CDN"],
@@ -89,16 +89,16 @@ create table like_sums (post_id bigint primary key references posts, likes bigin
         ["Only the blocks that have changed", "works", "The file is divided into blocks of some MB, each named by the hash of its content. The client asks which hashes are missing and sends only those."],
         ["Only the changed bytes, calculated by the server", "price", "Even less data, but the server has to read the old version for each change. Possible later for special files."]] },
       { q: "In which order do you save blocks and the file entry?", o: [
-        ["First the entry, then the blocks", "breaks", "Another device sees the new version and tries to load blocks that aren't there yet. If the upload stops, they'll never be there."],
-        ["First the blocks, then the entry in one transaction", "works", "A version becomes visible only when it's complete. Blocks that nobody uses are deleted by a job after some days."],
+        ["First the file entry, then the blocks", "breaks", "Another device sees the new version and tries to load blocks that aren't there yet. If the upload stops, they'll never be there."],
+        ["First the blocks, then the entry", "works", "The entry is written in one transaction, so a version becomes visible only when it's complete. Blocks that nobody uses are deleted by a job after some days."],
         ["Both at the same time", "breaks", "Sometimes one is faster, sometimes the other. That's the first case, only rarer and harder to find."]] },
       { q: "How do other devices learn about a change?", o: [
         ["They compare all files every minute", "breaks", "100,000 files per person, every minute, nearly always without a change."],
-        ["A short signal over an open connection, then the client asks for all changes since number n", "works", "The signal can get lost without harm: with the next question, the client gets everything that is missing."],
+        ["A short signal, then they ask for changes", "works", "The signal comes over an open connection, and the client asks for all changes since number n. The signal can get lost without harm: with the next question, the client gets everything that is missing."],
         ["The server sends the complete new file to all devices", "price", "Good for small notes. The laptop that has been closed for a week misses it, and mobile data is expensive."]] },
       { q: "Two people change the same file without a connection. Then both come back.", o: [
         ["The later one wins", "breaks", "The work of the first person is gone, without a message."],
-        ["Keep both: the second becomes a \"conflicted copy\"", "works", "No work is lost. For unknown file formats, only people can merge. The client sends the version that it started from, so the server notices the conflict."],
+        ["Keep both versions", "works", "No work is lost: the second version becomes a \"conflicted copy\". For unknown file formats, only people can merge. The client sends the version that it started from, so the server notices the conflict."],
         ["Lock files while somebody edits", "price", "Works in the office. Without a connection, nobody can get a lock, and forgotten locks block others."]] },
       { q: "The same film is uploaded by 10,000 users.", o: [
         ["Store each block once for all customers", "price", "Saves storage. But whoever asks \"do you have this hash?\" learns whether anybody has this file. Then never tell the client, and accept the upload."],
@@ -131,19 +131,19 @@ create table drive_versions (
         ["A common library that everybody installs", "price", "No additional service in the path. But teams use different languages and old versions, and the keys are still everywhere."]] },
       { q: "The gateway has six instances. How do you enforce 1 million tokens per minute for a team?", o: [
         ["Each instance counts for itself", "breaks", "Then a team gets up to six times its limit, depending on the distribution."],
-        ["A common counter in Redis: reserve before the call, correct afterwards", "works", "The number of output tokens isn't known before. You reserve the maximum and give back the rest. If Redis is down, a smaller local limit applies."],
+        ["A common counter in Redis", "works", "The number of output tokens isn't known before the call. You reserve the maximum, and give back the rest afterwards. If Redis is down, a smaller local limit applies."],
         ["Each call writes to Postgres and sums up the last minute", "price", "Exact, and enough for a few requests per second. Later the sum becomes the bottleneck."]] },
       { q: "The gateway fails. What happens to the products of all teams?", o: [
         ["They fail as well", "breaks", "You have built a single point of failure in front of all products."],
-        ["It runs several times in several zones, has no state, and its rules are stored locally", "works", "Any instance can answer. If the database with the settings is down, the last known rules apply."],
+        ["Another instance takes over", "works", "It runs several times in several zones and has no state, so any instance can answer. If the database with the settings is down, the last known rules apply, because each instance stores them locally."],
         ["The teams then call the provider directly", "price", "It keeps them working. But then every team needs the provider's key again, and during that time there are no limits and no records."]] },
       { q: "Can you cache answers?", o: [
         ["Yes, also similar questions, for all teams", "breaks", "\"Cancel order 17\" and \"cancel order 71\" are similar. And an answer with data of one customer could reach another one."],
-        ["Only identical requests, per team, and only where the team switches it on", "works", "Useful for classification and tests with the same input. In addition, use the provider's cache for long, repeated beginnings of prompts, which is safe and often saves more."],
+        ["Only identical requests of one team", "works", "And only where the team switches it on. Useful for classification and tests with the same input. In addition, use the provider's cache for long, repeated beginnings of prompts, which is safe and often saves more."],
         ["Never", "price", "Always correct. You pay for the same classification again and again."]] },
       { q: "What do you record?", o: [
         ["All prompts and answers, for ever, for all developers", "breaks", "Contracts, health data and passwords of customers in one searchable place. The worst target in the company."],
-        ["Model, tokens, cost, times and errors for each call. Texts only for a short time and with special access", "works", "The numbers answer nearly all questions about cost and speed. Texts are needed to find quality problems, so they exist, protected and for some days."],
+        ["Numbers for each call, texts for some days", "works", "Model, tokens, cost, times and errors answer nearly all questions about cost and speed. Texts are needed to find quality problems, so they exist for a short time and with special access."],
         ["Only the monthly sum", "price", "Enough for accounting. If a team suddenly pays five times more, you can't say why."]] },
     ],
     sketch: ["Product: calls the gateway with the key of its team, in one common format", "Gateway: checks key, permission and budget, reserves tokens in Redis", "Chooses model and provider by rules, passes the stream on without collecting it", "After the end: corrects the reservation, sends an event with the usage", "Job: adds up cost per team and day, and warns at 80% of the budget"],
@@ -175,19 +175,19 @@ create index on model_calls (team_id, created_at);`,
         ["In a job that keeps everything in memory", "price", "Good for tasks of one or two minutes. With 40, a restart costs money and time, and actions are repeated."]] },
       { q: "The agent runs commands and code that the model has written. Where?", o: [
         ["On the worker, in a temporary folder", "breaks", "The code can read the worker's environment with all its keys, and the files of other customers."],
-        ["In an isolated machine per task, without keys, with a list of allowed addresses", "works", "Usually a small virtual machine, because containers share the kernel. It's deleted after the task. Limits for time, memory and disk apply."],
+        ["In an isolated machine per task", "works", "It has no keys, and it can only reach a list of allowed addresses. Usually it's a small virtual machine, because containers share the kernel. It's deleted after the task. Limits for time, memory and disk apply."],
         ["In a container on the worker", "price", "Better than nothing. For your own code it's fine. For code from outside, a hole in the kernel is enough to get out."]] },
       { q: "The agent has to read from the customer's GitHub. How does it get access?", o: [
         ["The token is in the prompt", "breaks", "It's now in the history, in the logs and at the model provider. And a prepared text in an issue can ask for it."],
         ["The token is an environment variable in the sandbox", "price", "Not visible for the model at first. But the code in the sandbox can read it and send it away."],
-        ["A proxy outside of the sandbox adds the token, only for allowed calls", "works", "Neither the model nor its code ever sees the token. The proxy can also restrict: only this repository, only reading."]] },
+        ["A proxy outside of the sandbox adds the token", "works", "Neither the model nor its code ever sees the token. The proxy also restricts the calls: only this repository, only reading."]] },
       { q: "The agent wants to send an email to 2,000 customers.", o: [
         ["The prompt says: ask before important actions", "breaks", "The model decides what is important. A prepared document can convince it that nothing needs approval."],
-        ["The tool itself stops and waits for approval, and shows exactly what will be sent", "works", "The code decides by type and size of the action. The state is saved, so the approval can come the next morning."],
+        ["The tool itself waits for an approval", "works", "It shows exactly what will be sent. The code decides by type and size of the action. The state is saved, so the approval can come the next morning."],
         ["Every action needs an approval", "price", "Safe in theory. After the thirtieth question, people press \"yes\" without reading."]] },
       { q: "A task runs in circles and has cost 40 dollars.", o: [
         ["Tell the model in the prompt to be economical", "breaks", "It doesn't know its costs, and it believes that the next attempt will succeed."],
-        ["Limits in the code: steps, time, money, and a stop when the same call is repeated", "works", "At the limit, the agent writes a summary of what it has done and stops. The user can increase the budget and continue."],
+        ["Limits in the code for steps, time and money", "works", "The code also stops when the same call is repeated. At the limit, the agent writes a summary of what it has done and stops. The user can increase the budget and continue."],
         ["An alert for the operator", "price", "A good addition. Until somebody reads it, it costs more."]] },
     ],
     sketch: ["API: creates the task and returns at once. The page reads events, with the last id after an interruption", "Worker: loads the state, calls the model, saves the answer, runs the tool, saves the result, and so on", "Sandbox: one small machine per task, no keys, network only through the proxy", "Proxy: adds tokens and checks each call against the permissions of the user", "Approval: the task has the status waiting and uses no worker"],

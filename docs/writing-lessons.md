@@ -58,7 +58,7 @@ How it sounds: a senior engineer who explains something to a colleague. Direct, 
 
 - Ask what to do in a situation, not what a word means.
 - Wrong answers are mistakes that a good engineer could make. Each explanation says why it is tempting or what goes wrong, not only "no".
-- The right answer must not be visible from its length or its tone.
+- The right answer must not be visible from its length or its tone. Keep choices short and put the detail into the explanation. `tests/choices.test.ts` fails if the right one is the longest in more than 40% of the `Guess` steps or of the design decisions.
 
 ## Exercises
 

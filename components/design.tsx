@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Code, mixed } from "@/components/blocks";
+import { useOpen } from "@/components/open";
 import { designs, type Grade } from "@/content/db/designs";
 import { clearPicks, pick, useProgress } from "@/lib/progress";
 
@@ -15,6 +16,7 @@ export function Designer({ id }: { id: string }) {
   const mine = decisions.map((d, i) => d.o[picks[`dbd.${id}.${i}`] ?? -1]);
   const count = (g: Grade) => mine.filter((c) => c?.[1] === g).length;
   const open = mine.filter((c) => !c).length;
+  useOpen(id, "decision", open);
   return <>
     <div className="panel" data-design={id}>
       {decisions.map((d, i) => (

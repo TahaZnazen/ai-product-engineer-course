@@ -30,7 +30,7 @@ const Latency = () => <Story id="p-latency" screens={[
   </> },
   { h: "Latency rises with utilization", need: ["util"], next: "Find the bottleneck", body: <>
     <p><b>Throughput</b> is the number of requests per second, <b>latency</b> the time for one. They are connected by queues. A server that needs 10 ms per request can do at most 100 per second. What is the average latency at 90 requests per second, if they arrive at random times?</p>
-    <Guess k="util" right={2} o={[
+    <Guess k="util" right={2} inOrder o={[
       ["10 ms, there is still capacity", <p key="1">Only if the requests arrived perfectly evenly. In reality several arrive together, and they wait for each other.</p>],
       ["About 20 ms", <p key="2">That&apos;s the value at 50% utilization.</p>],
       ["About 100 ms", <><p key="3">Yes. In the simplest queueing model (M/M/1), the average time is service time ÷ (1 − utilization):</p><Rows name="service time 10 ms" head={["utilization", "average latency"]} rows={[["50%", "20 ms"], ["80%", "50 ms"], ["90%", "100 ms"], ["99%", "1,000 ms"]]} /></>]]} />
@@ -218,7 +218,7 @@ const Pools = () => <Story id="p-pools" screens={[
   { h: "What a pool does", need: ["calc"], next: "How large?", body: <>
     <p>Opening a database connection takes several round trips, for TCP, TLS and authentication, and Postgres starts a process for each. A <b>connection pool</b> keeps a fixed number open and lends them out.</p>
     <p>The maximum throughput is <b>pool size ÷ time a connection is held</b>. A pool has 20 connections and each request holds one for 40 ms. How many requests per second are possible?</p>
-    <Guess k="calc" right={1} o={[
+    <Guess k="calc" right={1} inOrder o={[
       ["20", <p key="1">Each connection serves many requests per second: 1,000 ÷ 40 = 25.</p>],
       ["500", <p key="2">Correct: 20 ÷ 0.04 s. If a new feature holds the connection for 400 ms, it&apos;s 50.</p>],
       ["800", <p key="3">That&apos;s 20 × 40. Divide by the time in seconds.</p>]]} />
@@ -237,7 +237,7 @@ const rows = await client.query(sql);     // throws on an error
 client.release();`}</Code>
     <p>What is wrong here?</p>
     <Guess k="leak" right={0} o={[
-      ["After an error, the connection isn't returned", <p key="1">Yes, a <b>leak</b>. Each failed query removes one connection from the pool. After ten errors, everything hangs until the next restart. Use <code>try ... finally</code>, or an API that releases automatically, such as <code>pool.query()</code>.</p>],
+      ["Connections get lost", <p key="1">Yes, a <b>leak</b>. After an error, the connection isn&apos;t returned. Each failed query removes one connection from the pool. After ten errors, everything hangs until the next restart. Use <code>try ... finally</code>, or an API that releases automatically, such as <code>pool.query()</code>.</p>],
       ["The query is too slow", <p key="2">We can&apos;t see that from the code. Look at what happens if the second line throws.</p>]]} />
     <p>Connections also carry <b>state</b>: open transactions, settings, unread responses. In March 2023, some ChatGPT users saw titles of other users&apos; conversations. According to OpenAI, requests to Redis were cancelled at a bad moment, a bug in the client library left the connection in a wrong state, and the next request received data that belonged to somebody else. OpenAI then added checks that cached data belongs to the requesting user.</p>
   </> },
@@ -280,7 +280,7 @@ const Caching = () => <Story id="p-caching" screens={[
     <p>An endpoint returns search results according to the permissions of the user. The code caches them under <code>search:{"${query}"}</code>. What is the problem?</p>
     <Guess k="key" right={1} o={[
       ["The key is too long", <p key="1">You could hash it. There&apos;s something more serious.</p>],
-      ["Users see results they have no permission for", <p key="2">Yes. An admin searches for &quot;salary&quot;, and the next employee gets the cached result. Everything that influences the response has to be in the key: tenant, permissions, language, version of the format, for example <code>v2:tenant-7:role-viewer:de:search:salary</code>.</p>],
+      ["Users see forbidden results", <p key="2">Yes. An admin searches for &quot;salary&quot;, and the next employee gets the cached result. Everything that influences the response has to be in the key: tenant, permissions, language, version of the format, for example <code>v2:tenant-7:role-viewer:de:search:salary</code>.</p>],
       ["Search results can't be cached", <p key="3">They can, with the right key and a short lifetime.</p>]]} />
     <p>The same applies to LLM responses: never share cached answers between tenants if the prompt contained their data.</p>
   </> },
@@ -379,7 +379,7 @@ const Scaling = () => <Story id="p-scaling" screens={[
       ["Fits", "Databases, early products", "Application servers, workers"]]} />
     <p>An internal tool with 200 users has a slow Postgres at 80% CPU on 2 cores. What do you do?</p>
     <Guess k="vh" right={0} o={[
-      ["Optimize the queries, then a larger machine", <p key="1">Yes. An hour of work and a restart. Going from 2 to 8 cores costs far less than the engineering time for a distributed database.</p>],
+      ["Improve the queries", <p key="1">Yes, and then take a larger machine. An hour of work and a restart. Going from 2 to 8 cores costs far less than the engineering time for a distributed database.</p>],
       ["Shard the database", <p key="2">Months of work and permanent complexity for a problem that an index or a larger machine solves.</p>],
       ["Add application servers", <p key="3">The bottleneck is the database. More application servers send it even more queries.</p>]]} />
   </> },

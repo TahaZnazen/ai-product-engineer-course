@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { mixed } from "@/components/blocks";
+import { useOpen } from "@/components/open";
 import { terms } from "@/content/terms";
 import { areas, NEVER, situations, type Cost } from "@/content/habits";
 import { clearPicks, pick, useProgress } from "@/lib/progress";
@@ -19,6 +20,7 @@ export function SelfTest() {
   const mine = picks[s.id];
   const count = situations.filter((x) => picks[x.id] !== undefined).length;
   const full = count === situations.length;
+  useOpen("selftest", "question", situations.length - count);
   const open = situations.findIndex((x) => picks[x.id] === undefined);
   return (
     <div className="panel" data-play="selftest">

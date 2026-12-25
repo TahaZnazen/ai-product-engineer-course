@@ -37,6 +37,16 @@ const tooWide = (p) => p.evaluate(() => document.documentElement.scrollWidth - i
 const partIds = (p) => p.$$eval(".parts a", (a) => a.map((x) => x.getAttribute("href").slice(1)));
 const arrived = (p, id) => p.waitForFunction((x) => document.querySelector(".parts [aria-current]")?.getAttribute("href") === `#${x}`, id);
 
+const progress = (p) => p.evaluate(() => JSON.parse(localStorage.getItem("course-v1") ?? "{}"));
+/** The line next to the last link says what is open, or is not there. */
+const left = async (p) => ((await p.locator("[data-left]").count()) ? p.innerText("[data-left]") : "");
+/** Presses the last link and says whether the part was marked. */
+async function leave(p, id) {
+  await p.click(".turn .go");
+  await p.waitForFunction((x) => location.hash !== `#${x}`, id);
+  return !!(await progress(p)).done?.[id];
+}
+
 async function lesson(first) {
   const p = await open();
   await p.goto(`${base}#${first}`);
@@ -51,6 +61,10 @@ async function lesson(first) {
       questions++;
       if (!(await q.$(".good"))) errors.push(`${id}: no right answer shown`);
     }
+    if (await p.locator("[data-play=selftest]").count()) for (let i = 0; i < 20; i++) {
+      await p.locator("[data-play=selftest] .opts button").first().click();
+      if (i < 19) await p.click("text=Next situation");
+    }
     for (const s of await p.$$("[data-sort]")) {
       for (const item of await s.$$(".q")) await (await item.$("button")).click();
       sorts++;
@@ -61,7 +75,8 @@ async function lesson(first) {
     for (const el of await p.$$("[data-play]:has(.sessions)")) for (let n = 0; await el.$("button.go:not([disabled])") && n < 9; n++) await (await el.$("button.go")).click();
     if (shots) await p.screenshot({ path: `${shots}/d-${id}.png`, fullPage: true });
     if (id.endsWith("quiz")) console.log("score", await p.innerText("#score"));
-    await p.click(".turn .go");
+    if (await left(p)) errors.push(`${id}: everything was tried, but it says "${await left(p)}"`);
+    if (!(await leave(p, id))) errors.push(`${id}: finished, but not marked as done`);
   }
   console.log(`${first}: ${ids.length} parts, ${questions} questions, ${sorts} sorting games, next is`, await p.evaluate(() => location.hash));
 }
@@ -164,6 +179,30 @@ async function front() {
   await says(".courses li:nth-child(3)", "Read again");
   await says(".hero .row", "AI lessons");
   console.log(`front page: ${total} parts, checked`);
+}
+
+/** A part with something open: the link goes on, and the part is not marked. An earlier mark stays. */
+async function unfinished() {
+  const p = await open();
+  for (const [id, want] of [["be-wire", "steps are open"], ["l1-quiz", "10 questions are open"], ["db-shop", "5 decisions are open"], ["wa-test", "20 questions are open"]]) {
+    await p.goto(`${base}#${id}`);
+    await arrived(p, id);
+    if (!(await left(p)).includes(want)) errors.push(`${id}: the line at the end says "${await left(p)}", expected "${want}"`);
+    if (shots) await p.screenshot({ path: `${shots}/left-${id}.png`, fullPage: true });
+    if (await leave(p, id)) errors.push(`${id}: marked as done with something open`);
+  }
+  await p.goto(base);
+  await p.waitForSelector(".courses");
+  if (!(await p.innerText(".total")).startsWith("0 of")) errors.push(`unfinished parts are counted: ${await p.innerText(".total")}`);
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem("course-v1")); s.done["be-wire"] = true; localStorage.setItem("course-v1", JSON.stringify(s)); });
+  await p.reload();
+  await p.waitForSelector(".courses");
+  if (!(await p.innerText(".total")).startsWith("1 of")) errors.push(`an earlier mark is not counted: ${await p.innerText(".total")}`);
+  await p.goto(`${base}#be-wire`);
+  await arrived(p, "be-wire");
+  if (await left(p)) errors.push("be-wire: marked before, but the line says that something is open");
+  if (!(await leave(p, "be-wire"))) errors.push("be-wire: an earlier mark was lost");
+  console.log("unfinished parts: checked");
 }
 
 /** The other sections of the track: played like a lesson, then their widgets. */
@@ -318,12 +357,28 @@ async function story(id, i) {
   await p.waitForSelector("[data-walk]");
   if (await p.locator(".keep").count()) errors.push(`${id}: the answer is visible on the first screen`);
   const count = await p.locator(".steps i").count();
+  const walk = await p.getAttribute("[data-walk]", "data-walk");
+  const picks = async () => (await progress(p)).picks ?? {};
+  if (!(await left(p)).includes(`${count - 1} steps are open`)) errors.push(`${id}: on the first step it says "${await left(p)}"`);
+  if (await leave(p, id)) errors.push(`${id}: marked as done on the first step`);
+  await p.goto(`${base}#${id}`);
+  await p.waitForSelector(`[data-walk="${walk}"]`);
+  const firsts = [];
   for (let n = 0; n < count; n++) {
     const next = p.locator("[data-next]");
     const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed], .screen [data-bench], .screen [data-slide], .screen [data-logs], .screen [data-press]").count();
     if (n < count - 1 && waits && await next.isEnabled()) errors.push(`${id}, screen ${n + 1}: goes on without a try`);
     const wide = async (what) => { if (await tooWide(p) > 0) errors.push(`${id}, screen ${n + 1}: too wide after ${what}`); };
     await wide("opening");
+    // The first choice is remembered, and the later ones don't change it. A guess is "ok" as soon as the right choice was pressed.
+    for (const g of await p.$$(".screen [data-guess]")) {
+      const before = await picks();
+      await (await g.$(".row button")).click();
+      const now = await picks(), key = Object.keys(now).find((k) => k.endsWith(".try1") && !(k in before));
+      if (key && now[key] !== (now[key.replace(/try1$/, "ok")] ?? 0)) errors.push(`${id}, screen ${n + 1}: the first try is remembered wrongly`);
+      if (key) firsts.push(now[key]);
+    }
+    for (const x of await p.$$(".screen [data-buckets] .q")) { await (await x.$("button")).click(); firsts.push((await x.$eval("[aria-live] b", (e) => e.textContent)) === "Correct." ? 1 : 0); }
     for (const g of await p.$$(".screen [data-guess]")) for (const b of await g.$$(".row button")) { await b.click(); if ((await g.$eval("[aria-live]", (e) => e.textContent)).length < 15) errors.push(`${id}, screen ${n + 1}: a choice says nothing`); await wide("a guess"); }
     for (const x of await p.$$(".screen [data-buckets] .q")) for (const b of await x.$$("button")) await b.click();
     for (const x of await p.$$(".screen [data-both] .yesno")) for (const b of (await x.$$("button")).reverse()) await b.click();
@@ -360,10 +415,23 @@ async function story(id, i) {
     if (n < count - 1) await next.click({ timeout: 3000 }).catch(() => { throw new Error(`${id}, screen ${n + 1}: cannot go on`); });
   }
   if (await p.locator(".keep").count() !== 1) errors.push(`${id}: the sentence to remember is missing at the end`);
+  const tries = (await p.locator("[data-first]").count()) ? await p.innerText("[data-first]") : "";
+  const want = firsts.length ? `Right at the first try: ${firsts.filter((x) => x === 1).length} of ${firsts.length}` : "";
+  if (tries !== want) errors.push(`${id}: the last step says "${tries}", expected "${want}"`);
+  if (await left(p)) errors.push(`${id}: on the last step it says "${await left(p)}"`);
+  // One step back from the end is still finished.
+  await p.click(".walk > .row:last-child button");
+  if (await left(p)) errors.push(`${id}: one step back it says "${await left(p)}"`);
+  await p.click("[data-next]");
+  if (!(await leave(p, id))) errors.push(`${id}: finished, but not marked as done`);
+  await p.goto(`${base}#${id}`);
+  await p.waitForSelector(".keep");
   await p.reload();
   await p.waitForSelector(".keep");
   await p.click("[data-again]");
   await p.waitForFunction(() => document.querySelectorAll(".steps i.on").length === 1);
+  if (Object.keys(await picks()).some((k) => k.startsWith(`dbw.${walk}.`))) errors.push(`${id}: "Start again" keeps something`);
+  if (!(await progress(p)).done[id]) errors.push(`${id}: "Start again" removes the mark`);
   console.log(`${id}, ${i ? "phone" : "computer"}: ${count} screens`);
 }
 
@@ -533,7 +601,7 @@ async function phone(colorScheme) {
 }
 
 try {
-  if (what === "misc") await Promise.all([front(), playgrounds(), phone("light"), phone("dark"), theme()]);
+  if (what === "misc") await Promise.all([front(), unfinished(), playgrounds(), phone("light"), phone("dark"), theme()]);
   else if (what === "agents") await agents();
   else if (what in trackSections) await trackSections[what]();
   else await lesson(`l${what}-why`);

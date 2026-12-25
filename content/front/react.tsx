@@ -32,7 +32,7 @@ const Render = () => <Story id="p-render" screens={[
     <Code>{`<List items={items} onDelete={(id) => remove(id)} />`}</Code>
     <Guess k="memo" right={1} o={[
       ["memo only works for small components", <p key="1">The size doesn't matter.</p>],
-      ["onDelete is a new function in every render", <p key="2">Yes, and a new reference is a changed prop. <code>useCallback</code> keeps the function, <code>useMemo</code> keeps a calculated value.</p>],
+      ["onDelete is new in every render", <p key="2">Yes. It's a new function each time, and a new reference is a changed prop. <code>useCallback</code> keeps the function, <code>useMemo</code> keeps a calculated value.</p>],
       ["items must be a string", <p key="3">An array is fine, as long as it is the same array.</p>]]} />
     <p>Since October 2025, there is a stable <b>React Compiler</b> that adds this memoisation while building. In a project that uses it, you rarely write <code>useMemo</code> and <code>useCallback</code> by hand. It relies on your components being pure. And you still have to understand the idea, because old code and interviews are full of it.</p>
   </> },

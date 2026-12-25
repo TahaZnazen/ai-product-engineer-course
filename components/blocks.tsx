@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { useOpen } from "@/components/open";
 import { clearPicks, pick, save, useProgress } from "@/lib/progress";
 
 /** [answer, why it is right or wrong]. The right one has `true` in third place. */
@@ -19,6 +20,7 @@ export function mixed(id: string, n: number) {
 
 export function Ask({ id, q, o }: Question) {
   const mine = useProgress().picks[id];
+  useOpen(id, "question", mine === undefined ? 1 : 0);
   return (
     <div className="q" data-q={id}>
       <p>{q}</p>
@@ -69,6 +71,7 @@ export function Sort({ id, groups, items }: { id: string; groups: string[]; item
   const mine = items.map((_, i) => picks[`${id}.${i}`]);
   const right = items.filter((it, i) => mine[i] === it.a).length;
   const count = mine.filter((m) => m !== undefined).length;
+  useOpen(id, "question", items.length - count);
   return (
     <div className="panel" data-sort={id}>
       {items.map((it, i) => (

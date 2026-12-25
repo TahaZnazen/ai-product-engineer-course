@@ -56,7 +56,7 @@ useEffect(() => {
   const t = setInterval(() => setN(n + 1), 1000);
   return () => clearInterval(t);
 }, []);`}</Code>
-    <Guess k="stale" right={1} o={[
+    <Guess k="stale" right={1} inOrder o={[
       ["5", <p key="1">It would with <code>{"setN((x) => x + 1)"}</code>, because React then passes in the current value.</p>],
       ["1", <p key="2">Yes. The effect runs once, and its function belongs to the first render, in which <code>n</code> is 0. Every second, it sets 0 + 1. This is a <b>stale closure</b>. The lint rule for the dependency list finds it.</p>],
       ["0", <p key="3">The first call does set it to 1.</p>]]} />

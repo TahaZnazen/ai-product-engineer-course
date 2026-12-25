@@ -48,7 +48,7 @@ const Styles = () => <Story id="p-styles" screens={[
   { h: "Split an old system", need: ["way"], next: "Interview", body: <>
     <p>A monolith is ten years old, and management wants a complete new version in 18 months. What do you suggest?</p>
     <Guess k="way" right={0} o={[
-      ["Replace it piece by piece behind the same address", <p key="1">Yes, this is the <b>strangler fig</b> pattern. A proxy sends <code>/invoices</code> to the new part and everything else to the old one. Each step brings a benefit, can be undone, and the project can stop at any time.</p>],
+      ["Replace it in small parts, one by one", <p key="1">Yes, behind the same address. This is the <b>strangler fig</b> pattern: a proxy sends <code>/invoices</code> to the new part and everything else to the old one. Each step brings a benefit, can be undone, and the project can stop at any time.</p>],
       ["Write everything new, then switch", <p key="2">For 18 months, users get nothing new, while the old system has to be maintained and changes further. Hundreds of rules exist only in the old code, and nobody remembers why. These projects often fail.</p>],
       ["Leave it, never change a running system", <p key="3">It may be right for a part that nobody has to change. Where every change takes weeks, the costs grow each year.</p>]]} />
   </> },
@@ -101,7 +101,7 @@ export const stripePayments = (client: Stripe): Payments => ({ ... });`}</Code>
     <p>A colleague suggests for a new CRUD endpoint: controller, service, repository, an interface for each, a factory and three mapping classes. The service only calls the repository. Your opinion?</p>
     <Guess k="amount" right={1} o={[
       ["Yes, consistency is more important", <p key="1">Consistency has a value. But every reader opens eight files to find one query, and every new field changes all of them.</p>],
-      ["Handler and query are enough until there are rules", <p key="2">Yes. A layer that only passes things on has a cost and no benefit. Add the structure when the first rule appears. That's a small change if handler and query are clean.</p>],
+      ["Handler and query are enough for now", <p key="2">Yes, until there are rules. A layer that only passes things on has a cost and no benefit. Add the structure when the first rule appears. That's a small change if handler and query are clean.</p>],
       ["Everything in one file for the whole service", <p key="3">The opposite extreme. Group by feature: everything about refunds in one folder.</p>]]} />
     <Rows name="a layout that works for many products" head={["folder", "content"]} rows={[["refunds/http.ts", "parse, login, status codes"], ["refunds/rules.ts", "pure decisions"], ["refunds/store.ts", "queries"], ["shared/", "very little"]]} />
   </> },
@@ -128,7 +128,7 @@ const CasePay = () => <Story id="p-case-pay" screens={[
   </> },
   { h: "The numbers", need: ["load"], next: "Decide", body: <>
     <p>One million orders per month. At peak times, ten times more than on average. How many payments per second?</p>
-    <Guess k="load" right={0} o={[
+    <Guess k="load" right={0} inOrder o={[
       ["About 4", <><p key="1">Yes: 1,000,000 ÷ 30 days ÷ 86,400 seconds is 0.4 per second, times 10. One Postgres server handles far more. So the difficult part of this task isn't load. It is <b>correctness</b>, and you should say that.</p></>],
       ["About 400", <p key="2">That would be 100 times more. A month has about 2.6 million seconds, so one million per month is less than one per second.</p>],
       ["About 40,000", <p key="3">That's in the range of the largest card networks in the world.</p>]]} />
@@ -163,7 +163,7 @@ const CaseNotify = () => <Story id="p-case-notify" screens={[
   </> },
   { h: "The numbers", need: ["load"], next: "Decide", body: <>
     <p>10 million per day are about 116 per second on average. The email provider allows 100 per second, and a campaign puts 500,000 messages into the queue at once. How long does it take to send them?</p>
-    <Guess k="load" right={1} o={[
+    <Guess k="load" right={1} inOrder o={[
       ["About 8 minutes", <p key="1">That would need 1,000 per second.</p>],
       ["About 83 minutes", <p key="2">Yes: 500,000 ÷ 100 = 5,000 seconds. More workers don't help, because the limit is on the other side. So the question is what else waits during these 83 minutes.</p>],
       ["About 14 hours", <p key="3">With 10 per second.</p>]]} />
@@ -199,7 +199,7 @@ const CaseDocs = () => <Story id="p-case-docs" screens={[
   </> },
   { h: "The numbers", need: ["cost"], next: "Decide", body: <>
     <p>200,000 questions per day. Each one sends about 6,000 tokens and receives 400. As an example price, take 3 dollars per million input tokens and 15 dollars per million output tokens. What does a day cost?</p>
-    <Guess k="cost" right={2} o={[
+    <Guess k="cost" right={2} inOrder o={[
       ["About 50 dollars", <p key="1">Calculate the input again: 200,000 × 6,000 is 1.2 billion tokens.</p>],
       ["About 500 dollars", <p key="2">Closer, but still too low.</p>],
       ["About 4,800 dollars", <><p key="3">Yes. Input: 1,200 million × 3 = 3,600 dollars. Output: 80 million × 15 = 1,200 dollars.</p><p>So the largest cost is the context. Better selected passages, a cache for repeated parts and a smaller model for simple questions save more than any server optimisation.</p></>]]} />

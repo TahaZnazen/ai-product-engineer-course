@@ -36,7 +36,7 @@ button[aria-pressed=true]{background:var(--pick);color:var(--onpick);border-colo
 .panel h2,.panel h3{margin:0}
 .keep{background:var(--wash);color:var(--onwash);border-radius:14px;padding:16px 18px;font-size:19px;line-height:1.4;font-weight:600;max-width:none}
 .story{border-left:4px solid var(--fill);padding-left:18px;display:grid;gap:12px}
-.turn{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:20px;margin-top:10px}.turn .go{margin-left:auto}
+.turn{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:20px;margin-top:10px}.turn .go{margin-left:auto}.turn .small{flex-basis:100%;max-width:none;text-align:right}
 .opts{display:grid;gap:9px}.opts button{width:100%}.opts .why{display:block;font-weight:400;font-size:15px;margin-top:5px}
 .opts .good{background:var(--goodbg);color:var(--ink);border-color:var(--ok)}.opts .wrong{background:var(--badbg);color:var(--ink);border-color:var(--red)}
 .q{display:grid;gap:12px}.q+.q{border-top:1px solid var(--rule);padding-top:20px}.q p{font-weight:600}

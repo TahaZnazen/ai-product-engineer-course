@@ -39,7 +39,7 @@ const Config = () => <Story id="p-config" screens={[
     <Guess k="leak" right={2} o={[
       ["Remove the commit from the history", <p key="1">It's worth doing later. But bots scan public repositories all the time, and clones and caches keep the old commit. Assume that the key is known.</p>],
       ["Make the repository private", <p key="2">Whoever copied it still has it.</p>],
-      ["Create a new key, switch to it, revoke the old one", <p key="3">Yes, this is <b>rotation</b>. Only a revoked key is harmless. Then check the logs of the provider for use since the leak, and add a scanner that blocks secrets before the push.</p>]]} />
+      ["Create a new key, revoke the old", <p key="3">Yes, this is <b>rotation</b>. Between the two steps, you switch the application to the new key. Only a revoked key is harmless. Then check the logs of the provider for use since the leak, and add a scanner that blocks secrets before the push.</p>]]} />
     <p>Rotation without downtime needs a moment in which both keys work. Design for this from the start: a service that checks signatures should accept the current and the previous key.</p>
   </> },
   { h: "Interview", body: <Interview ask="How do you handle configuration and secrets in a service?" answer={<>"Configuration comes from the environment, so the same build runs in every stage. I validate all of it with a schema at startup and exit with a clear message if something is wrong. Secrets come from a secret manager with access per service. They never go into the repository, the image, the logs or the client bundle. Every secret can be rotated without downtime, and I'd rather use short-lived credentials than a fixed key."</>}
@@ -81,13 +81,13 @@ expect(db.query).toHaveBeenCalledWith(
   "select * from orders where custmer_id = $1", [7]);`}</Code>
     <Guess k="mock" right={1} o={[
       ["The mock returns the wrong type", <p key="1">Possible in general. Look at the SQL.</p>],
-      ["The test repeats the code, including the typo", <p key="2">Yes: <code>custmer_id</code>. A mock accepts everything. The test also breaks on every harmless change of the query, so it costs work and finds nothing.</p>],
+      ["The test only repeats the code", <p key="2">Yes, and with it the typo: <code>custmer_id</code>. A mock accepts everything. The test also breaks on every harmless change of the query, so it costs work and finds nothing.</p>],
       ["The test has no assertion", <p key="3">It has one. It checks how the code does something and not what comes out.</p>]]} />
     <p>Use the real thing for what you own, such as the database. Replace what you don't control or what costs money: payments, email, the clock, a language model. Put these behind a small interface, and check the real one with a few separate tests.</p>
   </> },
   { h: "Tests that nobody trusts", need: ["flaky"], next: "Test AI features", body: <>
     <p>A <b>flaky test</b> passes and fails without a change of the code. A suite has 200 tests, and each one fails by chance in 0.5% of the runs. How often is the whole run red although nothing is wrong?</p>
-    <Guess k="flaky" right={2} o={[
+    <Guess k="flaky" right={2} inOrder o={[
       ["In 0.5% of the runs", <p key="1">That's one test. The run needs all 200 to pass.</p>],
       ["In about 10%", <p key="2">Higher: 1 − 0.995<sup>200</sup>.</p>],
       ["In about 63%", <p key="3">Yes. People start to press "run again" without reading, and a real failure gets the same treatment. Repair a flaky test at once, or take it out until it is repaired.</p>]]} />
@@ -155,7 +155,7 @@ RUN npm run build`}</Code></div>
     <p>A team had two bad releases and wants fewer deployments: one per month, with a careful manual check. What happens to the risk?</p>
     <Guess k="size" right={1} o={[
       ["It falls, because there are fewer releases", <p key="1">Fewer events, but each one contains the changes of a month. If something breaks, hundreds of commits are possible causes, and going back removes all of them.</p>],
-      ["Each release becomes riskier and harder to repair", <p key="2">Yes. A small change is easy to review, to test and to undo. Teams that deploy often invest in checks and quick rollback, and those make them safer.</p>]]} />
+      ["It rises with the size of each release", <p key="2">Yes. A small change is easy to review, to test and to undo. Teams that deploy often invest in checks and quick rollback, and those make them safer.</p>]]} />
     <p>To merge unfinished work every day, hide it behind a <b>feature flag</b>. The code is in production and nobody sees it. The next part uses this.</p>
   </> },
   { h: "Interview", body: <Interview ask="Describe a good path from a commit to production." answer={<>"A pull request runs types, tests and security checks in a few minutes. After the merge, the pipeline builds one image with the commit id and runs it in staging with a smoke test. The same image goes to production in steps: first a small part of the traffic, then everything, while error rate and latency are compared with the old version. If they get worse, it goes back automatically. Database changes run separately and stay compatible with both versions."</>}
@@ -206,8 +206,8 @@ const Deploy = () => <Story id="p-deploy" screens={[
     <p>In 2012, the trading firm Knight Capital installed new code on seven of eight servers. The new version used an old flag again, and on the eighth server that flag started code that nobody had used for years. In about 45 minutes, it sent millions of orders and lost over 460 million dollars. Which single measure would have helped most?</p>
     <Guess k="canary" o={[
       ["An automatic deployment that checks all servers", <p key="1">A good answer. The SEC criticised that nobody had to check the installation a second time. A pipeline compares the version on every server and reports a difference.</p>],
-      ["Never use an old flag for a new purpose, and delete dead code", <p key="2">Also right. Without the old code, the eighth server could have done nothing dangerous. Flags need an owner and a date on which they are removed.</p>],
-      ["A quick way to stop everything", <p key="3">Also right. The trades went on for about 45 minutes. A <b>kill switch</b> limits the damage of causes that nobody expected.</p>]]} />
+      ["Never use an old flag for a new purpose, and delete dead code", <p key="2">A good answer. Without the old code, the eighth server could have done nothing dangerous. Flags need an owner and a date on which they are removed.</p>],
+      ["A quick way to stop everything", <p key="3">A good answer. The trades went on for about 45 minutes. A <b>kill switch</b> limits the damage of causes that nobody expected.</p>]]} />
   </> },
   { h: "Write a feature flag", next: "Interview", body: <Lab id="be-flag"><p>A flag for 10% of the users needs three properties: a user always gets the same answer, more percent only adds users, and two flags don't always choose the same people.</p></Lab> },
   { h: "Interview", body: <Interview ask="How do you change the database schema without downtime?" answer={<>"During a deployment, the old and the new code run at the same time, so each schema change has to work with both. I use expand and contract: add the new column, write to both, copy the old data in batches, switch reading, stop writing the old column, and drop it later. Each step is deployed separately and can be undone. On large tables, I avoid statements that lock for long, create indexes concurrently and set a lock timeout."</>}
@@ -229,7 +229,7 @@ const Observe = () => <Story id="p-observe" screens={[
     <Guess k="cause" right={2} o={[
       ["The card was declined", <p key="1">That is another request (r-44) with status 402. A declined card is a normal result and shouldn't be logged as an error at all.</p>],
       ["Tax rates must be positive", <p key="2">That's the message of the last step. Look at what happened before it in the same request.</p>],
-      ["The Swiss tax service doesn't answer in time", <p key="3">Yes. It times out after 2 seconds, the code uses the rate 0 as a fallback, and a later check refuses 0. Only customers in Switzerland are affected. The error message alone would have sent you to the wrong place.</p>]]} />
+      ["A tax service is too slow", <p key="3">Yes, the one for Switzerland. It times out after 2 seconds, the code uses the rate 0 as a fallback, and a later check refuses 0. Only customers in Switzerland are affected. The error message alone would have sent you to the wrong place.</p>]]} />
     <p>You could see this because every line has a <b>request id</b>. The first service creates it, passes it on in a header, and every log line and job contains it.</p>
   </> },
   { h: "Useful log lines", need: ["lines"], next: "Personal data in logs", body: <>
@@ -318,8 +318,8 @@ const Incidents = () => <Story id="p-incident" screens={[
   { h: "Learn from it", need: ["post"], next: "Interview", body: <>
     <p>Afterwards, the team writes a <b>postmortem</b>: what users noticed, a timeline, why it could happen, what limited the damage, and actions with an owner and a date. It is <b>blameless</b>. Which sentence belongs in it?</p>
     <Guess k="post" right={1} o={[
-      ["\"The engineer deleted the wrong directory and will be more careful.\"", <p key="1">Everybody was careful before, too. This changes nothing, and next time people will hide their mistakes.</p>],
-      ["\"The terminals of primary and replica looked the same, and one command could delete production data.\"", <p key="2">Yes. It describes conditions that you can change: a coloured prompt, no direct access, a protection against deletion.</p>],
+      ["\"The engineer deleted the wrong directory and will be more careful in the future.\"", <p key="1">Everybody was careful before, too. This changes nothing, and next time people will hide their mistakes.</p>],
+      ["\"Two terminals looked the same, and one command could delete the data.\"", <p key="2">Yes. It describes conditions that you can change: a coloured prompt, no direct access, a protection against deletion.</p>],
       ["\"Root cause: human error.\"", <p key="3">That's where the analysis should start. Why was this error possible, and why did nothing stop it?</p>]]} />
   </> },
   { h: "Interview", body: <Interview ask="Tell me about an incident you handled." answer={<>"Use a real one, in this order: what users noticed and how many, how you found out, what you did first to limit the damage, how you found the cause, and what you changed so that it can't happen again. For example: error rate at 8% after a release, rolled back within six minutes, the cause was a migration that wasn't compatible with the old version, and since then the pipeline checks migrations. Name your own part and what you would do better."</>}

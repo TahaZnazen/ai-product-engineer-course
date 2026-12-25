@@ -57,7 +57,7 @@ const Uploads = () => <Story id="p-uploads" screens={[
     <Guess k="memory" right={2} o={[
       ["About 50 MB of memory", <p key="1">For one upload.</p>],
       ["Little, files are streamed", <p key="2">If the code really streams, the memory stays small. Many handlers read the whole body first. And the network is still used twice.</p>],
-      ["10 GB of memory, and the traffic twice", <p key="3">Yes. The process is killed, and with it all other requests. Streaming solves the memory. With 1 Gbit/s, the network is still busy for at least 80 seconds in each direction.</p>]]} />
+      ["At least 10 GB of memory", <p key="3">Yes, and every byte crosses the network twice. The process is killed, and with it all other requests. Streaming solves the memory. With 1 Gbit/s, the network is still busy for at least 80 seconds in each direction.</p>]]} />
     <p>An API server is good at short requests with a decision in them. Moving bytes is the job of the object storage, such as S3, R2 or Cloud Storage.</p>
   </> },
   { h: "Upload directly to the storage", need: ["presign"], next: "Never trust the file", body: <>
@@ -66,7 +66,7 @@ const Uploads = () => <Story id="p-uploads" screens={[
     <p>The user said 48 MB. What prevents an upload of 4 GB?</p>
     <Guess k="presign" right={1} o={[
       ["The check in step 2", <p key="1">It only checks what the client <i>says</i>.</p>],
-      ["A limit in the signed permission", <p key="2">Yes. On S3, a presigned POST can contain a condition for the size (<code>content-length-range</code>), and the storage refuses larger files. A simple presigned PUT has no such range, so check the size afterwards and delete what is too large.</p>],
+      ["A limit in the signature", <p key="2">Yes. On S3, a presigned POST can contain a condition for the size (<code>content-length-range</code>), and the storage refuses larger files. A simple presigned PUT has no such range, so check the size afterwards and delete what is too large.</p>],
       ["The expiry time of the URL", <p key="3">It limits when an upload can start, and not its size.</p>]]} />
   </> },
   { h: "Never trust the file", need: ["bench", "rules"], next: "Large files", body: <>
@@ -185,7 +185,7 @@ const stream = await callModel(messages, { signal: stop.signal });`}</Code>
 const Events = () => <Story id="p-events" screens={[
   { h: "The problem: an order needs four other services", need: ["chain"], next: "Events", body: <>
     <p>After an order, the shop calls four other services: warehouse, invoice, email and loyalty points. Each call is part of the request, and each service works in 99.5% of the cases. How often does an order succeed?</p>
-    <Guess k="chain" right={1} o={[
+    <Guess k="chain" right={1} inOrder o={[
       ["99.5%", <p key="1">That's one service. The order needs all four.</p>],
       ["About 98%", <p key="2">Yes: 0.995<sup>4</sup>. One in 50 orders fails, sometimes because the loyalty points are down. The times add up as well.</p>],
       ["About 80%", <p key="3">Too pessimistic. It would be 80% with about 45 such services.</p>]]} />
@@ -216,7 +216,7 @@ const Events = () => <Story id="p-events" screens={[
     <Rows name="events for customer 7" head={["arrives", "version", "address"]} rows={[["1st", 5, "Bahnhofstrasse 9"], ["2nd", 4, "Hauptstrasse 1"]]} />
     <Guess k="order" right={1} o={[
       ["Save them as they come", <p key="1">Then the old address wins, and the customer's parcel goes to the wrong place.</p>],
-      ["Ignore an event with a lower version", <p key="2">Yes: <code>update ... where version &lt; 5</code>. This also makes duplicates harmless. Logs like Kafka keep the order for one key, if all events of a customer have the same key.</p>],
+      ["Ignore the lower version", <p key="2">Yes. An event is applied only if its own version is higher than the stored one: <code>update ... set version = $1 where version &lt; $1</code>, with the version of the arriving event as <code>$1</code>. Here 5 is already stored when version 4 arrives, and because 5 isn't smaller than 4, no row changes. This also makes duplicates harmless. Logs like Kafka keep the order for one key, if all events of a customer have the same key.</p>],
       ["Wait a few seconds and sort", <p key="3">How long is long enough? A retry can take minutes.</p>]]} />
     <p>What fails again and again goes to a <b>dead letter queue</b>, with an alert. Otherwise one broken message blocks all others behind it. For the user it means <b>eventual consistency</b>: for a moment, the systems don't agree, and the interface should say so ("invoice is being created").</p>
   </> },

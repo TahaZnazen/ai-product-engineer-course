@@ -23,7 +23,7 @@ export const designs: Record<string, Design> = {
         ["Locks the whole products table for each order", "price", "The number is right. But a person who buys a chair now waits for all the people who want the lamp."]] },
       { q: "19 of 20 requests are for product pages. How do you serve them?", o: [
         ["Cache everything, also the price in the checkout", "breaks", "The price changed 30 seconds ago, and somebody pays the old one. Or pays for a lamp that is gone."],
-        ["Cache the pages for a minute, and read price and stock again in the checkout", "works", "An old price on a page is annoying. An old price in the payment is a complaint. Only the second one needs the truth."],
+        ["Cache the pages, but not the checkout", "works", "The pages may be a minute old. The checkout reads price and stock again. An old price on a page is annoying, an old price in the payment is a complaint."],
         ["No cache, straight from Postgres", "price", "Always correct, and one system less. It is often the right start. Add the cache when you have measured that you need it."]] },
       { q: "People type \"lapm\" and should find the lamp. There are 3,000 products.", o: [
         ["The search functions of Postgres", "works", "Full text and the extension pg_trgm (similar spelling) are enough for a few thousand products. Nothing to keep in step."],
@@ -69,12 +69,12 @@ create index on shop_orders (customer_id, created_at);`,
         ["A key in Redis for each person that disappears after 30 seconds", "works", "Written often, read often, and worthless after a minute. If Redis restarts, all dots are wrong for half a minute."],
         ["Every phone asks all the other phones", "breaks", "In a group of 500 people, that is about 250,000 questions in each round."]] },
       { q: "The number of unread messages next to each room.", o: [
-        ["Store the number of the last message that each person has read", "works", "Last number of the room minus last number read. One small write when somebody opens the room."],
+        ["Store the last number each person has read", "works", "Messages have numbers. Last number of the room minus last number read. One small write when somebody opens the room."],
         ["Count the messages each time", "price", "Correct and simple. But a person with 80 rooms causes 80 counts each time the app opens."],
         ["A counter for each member, plus one with every message", "price", "Very cheap to read. But one message in a group of 5,000 people becomes 5,000 writes."]] },
       { q: "Two people write in the same moment. Which message is first?", o: [
         ["The clock of the phone decides", "breaks", "Some phones are minutes wrong. Answers then stand above their questions."],
-        ["The database gives each message the next number of its room", "works", "One order for everybody. The row of the room is locked for a moment, so this is per room and not for the whole app."],
+        ["A counter for each room", "works", "The database gives each message the next number of its room: one order for everybody. The row of the room is locked for a moment, so this is per room and not for the whole app."],
         ["The clock of the server decides", "price", "Good enough for many apps. Several servers differ a little, so sort by time and then by id."]] },
     ],
     sketch: ["Messages, rooms, members: app servers, then Postgres", "Who is online, who is typing: app servers, then Redis", "New messages: the app servers send them to the open phones"],
@@ -104,10 +104,10 @@ create index on members (user_id);               -- "my rooms"`,
         ["A lock in Redis for the room", "price", "It helps to keep order. But a lock has a time limit, and it can end while the work still runs. You need the rule in the database anyway."]] },
       { q: "The guest needs ten minutes to pay. How do you keep the room?", o: [
         ["An open transaction until the payment is done", "breaks", "It holds a connection and a lock for ten minutes. With 50 guests in the payment, the whole site waits for a connection."],
-        ["Save the booking with the state \"held\" and a time when it ends", "works", "Short transactions, and everybody sees the state. A small job frees what is too old."],
+        ["Save it as \"held\", with an end time", "works", "Short transactions, and everybody sees the state. A small job frees what is too old."],
         ["Do not keep it. Who pays first gets the room", "price", "Simple, and fine for cheap things. Here, some guests pay and then get their money back. They will not return."]] },
       { q: "People search 50 times more than they book. Where do the searches go?", o: [
-        ["To a copy that is some seconds behind. The booking checks again", "works", "A room that was taken 5 seconds ago appears in the list. The unique rule catches it. This happens rarely, and the message is honest."],
+        ["To a copy, seconds behind", "works", "A room that was taken 5 seconds ago appears in the list. The booking checks again, and the unique rule refuses it. This happens rarely, and the message is honest."],
         ["To the main database", "price", "Always correct, and right for the start. One day, the searches slow down the bookings, and only the bookings earn money."],
         ["To a cache that is one day old", "breaks", "In August, half of the list is gone already. People click, read \"not available\", and leave."]] },
       { q: "You ask the payment service for 200 euros. No answer comes. Now?", o: [
@@ -148,7 +148,7 @@ create index on nights (booking_id);`,
         ["Search the best 10 texts, then remove those that the person may not see", "breaks", "Nothing leaks, but if 9 of the 10 are forbidden, the model gets one text and answers badly. Nobody knows why."],
         ["The search itself looks only at texts that the person may see", "works", "The best 10 of the allowed texts. The model never receives the others, so it cannot repeat them."]] },
       { q: "The travel rules have changed. What happens with the old version?", o: [
-        ["Calculate the new embeddings, then replace the old pieces in one transaction", "works", "At every moment, the search sees one complete version. The slow part, calculating, happens before the transaction."],
+        ["Replace the old pieces in one transaction", "works", "At every moment, the search sees one complete version. The slow part, calculating the new embeddings, happens before the transaction."],
         ["Add the new version. The search will find the better one", "breaks", "Both texts are nearly the same, so both are found. The assistant quotes last year's rule, with a source."],
         ["Build everything again each night", "price", "Simple, and it repairs itself. But a deleted document can still be quoted until the night, and you pay for all embeddings again and again."]] },
       { q: "At 14:00, a person leaves the finance team. When do the finance documents disappear for them?", o: [
@@ -158,7 +158,7 @@ create index on nights (booking_id);`,
       { q: "What do you keep of each conversation?", o: [
         ["The messages, for 24 hours in Redis", "breaks", "The complaint comes after a week: \"your assistant told me this\". You cannot look."],
         ["One JSON file for each conversation", "price", "Easy to show again. But \"what did we pay for company 12 in May?\" means opening all files."],
-        ["A row for each message, with model, tokens, cost and the texts that were used", "works", "You can answer \"why did it say this?\", \"what does it cost?\" and \"which answers used the wrong document?\"."]] },
+        ["A database row for each message", "works", "With the model, the tokens, the cost and the texts that were used. You can answer \"why did it say this?\", \"what does it cost?\" and \"which answers used the wrong document?\"."]] },
     ],
     sketch: ["Question: app, then Postgres, which searches only allowed pieces", "Then the model, with the question and the best pieces", "Then Postgres again: answer, tokens, pieces used", "New document: a worker cuts it, calculates embeddings, and replaces the old pieces in one step"],
     tables: `create table documents (

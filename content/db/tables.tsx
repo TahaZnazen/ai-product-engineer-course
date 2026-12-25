@@ -32,7 +32,7 @@ const Relationships = () => <Story id="p-relations" screens={[
     <p>A <b>foreign key</b> is a column that holds the primary key of a row in another table. Why is it on the &quot;many&quot; side?</p>
     <Guess k="side" right={1} o={[
       ["It makes the join faster", <p key="1">Speed depends on indexes. The database can join in either direction.</p>],
-      ["That side has exactly one value to store", <p key="2">Yes. An order has one customer, so one column is enough. A customer has any number of orders, so on that side you&apos;d need a list, which brings back the problem from the first step.</p>],
+      ["It has only one value", <p key="2">Yes. An order has one customer, so one column is enough. A customer has any number of orders, so on that side you&apos;d need a list, which brings back the problem from the first step.</p>],
       ["It's a convention", <p key="3">It&apos;s more than that. Try it the other way round: what would you write into <code>customers.order_id</code> for a customer with three orders?</p>]]} />
   </> },
   { h: "Attributes of the relationship", need: ["attr"], next: "Run it", body: <>
@@ -92,7 +92,7 @@ author_id   int references users on delete set null               -- keep the ro
   </> },
   { h: "Cascade deletes more than it says", need: ["count"], next: "Soft deletes", body: <>
     <p>Customer 1 has 340 orders, and each order has one payment. Both foreign keys use <code>on delete cascade</code>. You run <code>delete from customers where id = 1</code>. How many rows are deleted?</p>
-    <Guess k="count" o={[
+    <Guess k="count" inOrder o={[
       ["1", <p key="1">That&apos;s what the database reports: <code>DELETE 1</code>. It doesn&apos;t mention the other 680 rows.</p>],
       ["341", <p key="2">The customer and the orders. The cascade continues from the orders to the payments, so it&apos;s 681.</p>],
       ["681", <p key="3">Correct: 1 customer, 340 orders, 340 payments. The database reports <code>DELETE 1</code>.</p>]]} />
@@ -140,7 +140,7 @@ const Normal = () => <Story id="p-normal" screens={[
       ["2NF", "Does each column depend on the whole key?", "In order_items (order_id, product_id): product_name depends only on product_id"],
       ["3NF", "Does each column depend on the key, and on nothing else?", "In orders: customer_email depends on customer_id"]]} />
     <p>Which form does this break? <code>employees (id, name, department_id, department_name)</code></p>
-    <Guess k="nf" right={2} o={[
+    <Guess k="nf" right={2} inOrder o={[
       ["1NF", <p key="1">Each cell has a single value, so 1NF is fine.</p>],
       ["2NF", <p key="2">The key is a single column, so nothing can depend on only a part of it.</p>],
       ["3NF", <p key="3">Yes. department_name depends on department_id, and only through it on the employee. Rename a department and you have to update every employee.</p>]]} />
@@ -187,7 +187,7 @@ const FanOut = () => <Story id="p-fanout" screens={[
     <p>An order can have several items, and it can be paid in several parts, for example with a gift card and a credit card. A report should show the number of items and the amount paid for each order.</p>
     <div className="cols"><Rows name="order_items" head={["order_id", "product"]} rows={[[1, "Keyboard"], [1, "Mouse"], [2, "Keyboard"]]} /><Rows name="payments" head={["order_id", "amount"]} rows={[[1, 20], [1, 15], [2, 20]]} /></div>
     <p>What should the report say for order 1?</p>
-    <Guess k="expect" right={0} o={[
+    <Guess k="expect" right={0} inOrder o={[
       ["2 items, 35 paid", <p key="1">Correct. Now see what the obvious query returns.</p>],
       ["4 items, 70 paid", <p key="2">Count the rows of order 1 in each table again. This will be the answer of the query, though.</p>]]} />
   </> },
@@ -203,7 +203,7 @@ const FanOut = () => <Story id="p-fanout" screens={[
   { h: "Join fan-out", need: ["calc"], next: "Fix it", body: <>
     <p>When a join increases the number of rows of the table you aggregate, that is a <b>fan-out</b>. It appears whenever you join two or more independent one-to-many children in one query.</p>
     <p>An order has 10 items, 3 payments and 4 support tickets. You join all three. How many rows does the order have before grouping?</p>
-    <Guess k="calc" right={2} o={[
+    <Guess k="calc" right={2} inOrder o={[
       ["10", <p key="1">That would be the largest child table. The join combines them.</p>],
       ["17", <p key="2">That&apos;s the sum. A join multiplies.</p>],
       ["120", <p key="3">10 × 3 × 4. The sum of the payments is 40 times too high, and the query is slow as well.</p>]]} />
@@ -245,7 +245,7 @@ const Constraints = () => <Story id="p-constraints" screens={[
     <Guess k="where" right={2} o={[
       ["The form has a bug", <p key="1">Possible. But the rows came from the import job, which never goes through the form.</p>],
       ["Somebody attacked the site", <p key="2">Not needed. Imports, scripts, a second service and manual fixes all write to the same table.</p>],
-      ["Other programs write to the table", <p key="3">Yes. A database is shared by everything that connects to it, now and in ten years. Application code validates one path. A <b>constraint</b> holds for all of them, also under concurrency.</p>]]} />
+      ["Another program wrote it", <p key="3">Yes. A database is shared by everything that connects to it, now and in ten years. Application code validates one path. A <b>constraint</b> holds for all of them, also under concurrency.</p>]]} />
     <Table head={["Layer", "Purpose"]} rows={[
       ["Client", "Fast feedback for the user. No protection"],
       ["Server", "Rejects bad input with a useful message, checks permissions and business rules"],
@@ -282,7 +282,7 @@ const Constraints = () => <Story id="p-constraints" screens={[
   </> },
   { h: "Anti-pattern: several booleans for one state", need: ["states"], next: "Interview", body: <>
     <p>An order has <code>is_paid</code>, <code>is_shipped</code> and <code>is_cancelled</code>. How many combinations does the table allow?</p>
-    <Guess k="states" right={2} o={[
+    <Guess k="states" right={2} inOrder o={[
       ["3", <p key="1">That&apos;s how many states the team had in mind. The table allows more.</p>],
       ["6", <p key="2">Each boolean doubles the number.</p>],
       ["8", <p key="3">2 × 2 × 2, and some are impossible in reality: shipped, cancelled and unpaid. Each part of the code interprets them differently.</p>]]} />
@@ -301,7 +301,7 @@ const Indexes = () => <Story id="p-indexes" screens={[
   { h: "The problem: slow without a code change", need: ["pages"], next: "Measure", body: <>
     <p>A page lists the orders of one customer. At launch there were 200 orders and it took a millisecond. Now there are 200,000 and the page is slow, although nobody changed the code.</p>
     <p>A database reads data in <b>pages</b>, blocks of 8 kB with many rows each. At launch the query read 2 pages. The customer has 40 orders now. How many pages does the query read?</p>
-    <Guess k="pages" o={[
+    <Guess k="pages" inOrder o={[
       ["2", <p key="1">That would require that the database knows where the 40 rows are. It doesn&apos;t.</p>],
       ["About 40", <p key="2">One page per order, if the database knew where they are. It doesn&apos;t.</p>],
       ["More than 1,000", <p key="3">Correct. Measure it on the next screen.</p>]]} />
@@ -329,7 +329,7 @@ const Indexes = () => <Story id="p-indexes" screens={[
     <Guess k="cost" right={2} o={[
       ["No extra cost", <p key="1">The indexes have to stay complete and sorted, or they would return wrong results.</p>],
       ["Reads get slower", <p key="2">Reads are hardly affected. Think about the insert.</p>],
-      ["One insert writes to nine structures", <p key="3">Correct: the table and 8 indexes. This is <b>write amplification</b>. Unused indexes also take memory from the cache and slow down vacuum and backups.</p>]]} />
+      ["Slower inserts", <p key="3">Correct. Each insert writes to nine structures: the table and 8 indexes. This is <b>write amplification</b>. Unused indexes also take memory from the cache and slow down vacuum and backups.</p>]]} />
   </> },
   { h: "Decide", need: ["which"], next: "Interview", body: <>
     <Buckets k="which" groups={["Index", "No index"]} items={[
@@ -360,7 +360,7 @@ const Review = () => <Story id="p-review" screens={[
   { h: "What is missing?", need: ["missing"], next: "Prioritise", body: <>
     <p>Reviews often check what is written and overlook what isn&apos;t. Which omission will cost money?</p>
     <Guess k="missing" right={0} o={[
-      ["The price agreed for each rental", <p key="1">Yes. The price exists only in <code>bikes</code>, so a price change alters all past rentals. A rental needs a snapshot of its price.</p>],
+      ["The price per rental", <p key="1">Yes. The price exists only in <code>bikes</code>, so a price change alters all past rentals. A rental needs a snapshot of its price.</p>],
       ["The colour of the bikes", <p key="2">Nobody asked for it. Don&apos;t add columns for hypothetical requirements.</p>],
       ["Indexes on the ids", <p key="3">Primary keys already have one. An index on <code>rentals.customer_id</code> is missing, but that costs speed and not money.</p>]]} />
   </> },
@@ -402,7 +402,7 @@ const FromBrief = () => <Story id="p-brief" screens={[
   </> },
   { h: "Tables", need: ["six"], next: "Stress the design", body: <>
     <p>Four entities, and two of the three relationships are many-to-many. How many tables do you need?</p>
-    <Guess k="six" right={1} o={[
+    <Guess k="six" right={1} inOrder o={[
       ["4", <p key="1">Those are the entities. The two many-to-many relationships are missing.</p>],
       ["6", <><p key="2">Correct: four entities and two join tables. The visit has a foreign key to its animal.</p><Drawing label="visits, one to many, visit_treatments, many to one, treatments" parts={[["visits", "id", "animal_id", "visited_on"], { a: "one", b: "many" }, ["visit_treatments", "visit_id", "treatment_id", "price_cents"], { a: "many", b: "one" }, ["treatments", "id", "name", "price_cents"]]} /></>],
       ["7", <p key="3">Animal to visit is one-to-many, so a foreign key in visits is enough.</p>]]} />
