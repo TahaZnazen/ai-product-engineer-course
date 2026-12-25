@@ -20,7 +20,7 @@ test("every question has one right answer, an own id and reasons", () => {
 });
 test("every part of the four courses has a question, and every question a part", () => {
   const asked = new Set(newer.map((q) => q.part));
-  expect(parts.filter((id) => !id.includes("-quiz") && !asked.has(id))).toEqual([]);
+  expect(parts.filter((id) => !/-(quiz|deep)/.test(id) && !asked.has(id))).toEqual([]);
   expect(newer.filter((q) => !parts.includes(q.part!)).map((q) => q.id)).toEqual([]);
 });
 test("the length doesn't give the right answer away", () => {

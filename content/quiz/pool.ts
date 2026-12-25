@@ -26,12 +26,12 @@ const levels = (list: Asked[]): Record<Level, string[]> => ({ 1: of(list, 1), 2:
 export type Area = { id: string; name: string; page: string; first: string; /** For somebody who knows the middle level. */ senior: { part: string; text: string }; ask: Record<Level, string[]> };
 const all = (c: Record<string, Asked[]>) => Object.values(c).flat();
 export const areas: Area[] = [
-  { id: "ai", name: "Building with AI models", page: "lessons", first: "l1-why", senior: { part: "l5-why", text: "Lessons 5 to 7" }, ask: {
+  { id: "ai", name: "Building with AI models", page: "lessons", first: "l1-why", senior: { part: "gd-evalfail", text: "Go deeper" }, ask: {
     1: ["l1q.1", "l1q.5", "l1q.7", "l2q.1"], 2: ["l2q.2", "l2q.6", "l3q.1", "l3q.5", "l3q.7", "l6q.1"], 3: ["l3q.4", "l5q.8", "l6q.7", "l7q.4", "l7q.6", "l5q.9"] } },
   { id: "agents", name: "Working with agents", page: "agents", first: "wa-start", senior: { part: "wa-harness", text: "Senior level" }, ask: {
     1: ["waq.1", "waq.2", "waq.4", "waq.8"], 2: ["waq.3", "waq.5", "waccq.1", "waccq.4", "waccq.9"], 3: ["wasnq.2", "wasnq.4", "wasnq.6", "wasnq.7", "wasnq.10"] } },
-  { id: "db", name: "Databases", page: "databases", first: "db-why", senior: { part: "db-ask", text: "Choose and design" }, ask: levels(all(databases)) },
+  { id: "db", name: "Databases", page: "databases", first: "db-why", senior: { part: "db-deepfail", text: "Go deeper" }, ask: levels(all(databases)) },
   { id: "be", name: "Backend", page: "backend", first: "be-wire", senior: { part: "be-styles", text: "Backend design" }, ask: levels(all(backend)) },
   { id: "fe", name: "Frontend", page: "frontend", first: "fe-paint", senior: { part: "fe-search", text: "Complete interfaces" }, ask: levels(all(frontend)) },
-  { id: "sd", name: "System design", page: "system", first: "sd-method", senior: { part: "sd-short", text: "Complete cases" }, ask: { 1: ["q.sd-estimate", "q.sd-edge"], 2: ["q.sd-method", "q.sd-available", "q.sd-ids", "q.sd-short"], 3: of(all(system), 3) } },
+  { id: "sd", name: "System design", page: "system", first: "sd-method", senior: { part: "sd-deepfail", text: "Go deeper" }, ask: { 1: ["q.sd-estimate", "q.sd-edge"], 2: ["q.sd-method", "q.sd-available", "q.sd-ids", "q.sd-short"], 3: of(all(system), 3) } },
 ];

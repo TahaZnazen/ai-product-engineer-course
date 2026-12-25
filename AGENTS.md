@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4`, `key`, `l5`, `l5b`, `l5p`, `l6`, `l6b`, `l6p`, `l7`, `l7b`, `l7p`, `quizzes`, `review` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4`, `key`, `l5`, `l5b`, `l5p`, `l6`, `l6b`, `l6p`, `l7`, `l7b`, `l7p`, `quizzes`, `review`, `deep`, `deep2`, `deep3`, `deep4` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -46,6 +46,10 @@ The lab of lesson 4 is `public/desk-lab.ts`, and `tests/desk-lab.test.ts` shows 
 - `content/quiz/`: one file per course with one question for each part or more (`ask(part, level, question, right, wrong, wrong)`). `part.tsx` adds the quiz as last part of a section, in the `course.ts` of the course. A new part needs a question: `tests/quiz.test.ts` fails without one. It also fails if the right answer is too often the longest or the shortest.
 - `pool.ts` collects every quiz question, also those of the lessons. A new lesson has to be added there. The page `#repeat` brings answered questions back after 3, 7, 21 and 60 days, and after a mistake the next day (`plan` in `lib/progress.ts`, stored in `review`).
 - `#level` is the level test: four questions per area, and the second pair depends on the first (`lib/level.ts`). Its areas and links are in `pool.ts`.
+
+## "Go deeper"
+
+`content/deep/`: an optional section for evaluation, for retrieval and agents (`lessons.tsx`, ids `gd-`), for databases (`db.tsx`) and for system design (`system.tsx`). Always three parts: a real failure with its source, a broken system to repair with an exercise, and a hard interview. `run.ts` has the experiments, `components/deep.tsx` shows them, `tests/deep.test.ts` checks the numbers. Several company reports could only be checked through a search, and the text says so: open them when you edit the part.
 
 ## When a part counts as done
 

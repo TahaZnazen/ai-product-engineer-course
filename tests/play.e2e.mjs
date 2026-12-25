@@ -156,7 +156,7 @@ async function front() {
   await home();
   await says(".total", `1 of ${total} parts`);
   await says(".hero .row", "Continue: ");
-  await says(".courses li:nth-child(3)", "1 of 50 parts, 0 of 17 exercises");
+  await says(".courses li:nth-child(3)", "1 of 53 parts, 0 of 18 exercises");
   await says(".courses li:nth-child(1)", "Start");
   // Lesson 4 counts its own parts.
   await p.goto(`${base}#lesson-4`);
@@ -261,6 +261,10 @@ const trackSections = {
     }
   },
   review,
+  deep: () => Promise.all(deep.slice(0, 6).map((id) => story(id, 0))),
+  deep2: () => Promise.all(deep.slice(6).map((id) => story(id, 0))),
+  deep3: () => Promise.all(deep.slice(0, 6).map((id) => story(id, 1))),
+  deep4: () => Promise.all(deep.slice(6).map((id) => story(id, 1))),
   quizzes: () => Promise.all(["be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "fe-paint", "fe-render", "fe-vitals", "fe-search", "sd-method", "sd-short", "db-gym"].map((id) => lesson(id, (x) => x.includes("-quiz")))),
   db1: () => lesson("db-why"),
   stories1: () => Promise.all(stories.slice(0, 4).map((id) => story(id, 0))),
@@ -416,6 +420,7 @@ const systemBlocks = ["sd-method", "sd-estimate", "sd-available", "sd-replicate"
 const systemCases = ["sd-short", "sd-feed", "sd-drive", "sd-gateway", "sd-runner"];
 const frontend = ["fe-paint", "fe-js", "fe-events", "fe-css", "fe-render", "fe-state", "fe-fetch", "fe-where", "fe-vitals", "fe-access", "fe-security", "fe-search", "fe-chat"];
 const lesson5 = ["l5-why", "l5-cache", "l5-pay", "l5-budget", "l5-tools", "l5-long", "l5-price", "l5-job"];
+const deep = ["gd-evalfail", "gd-evalfix", "gd-evaltalk", "gd-ragfail", "gd-agentfix", "gd-agenttalk", "db-deepfail", "db-deepfix", "db-deeptalk", "sd-deepfail", "sd-deepfix", "sd-deeptalk"];
 const lesson7 = ["l7-why", "l7-filter", "l7-three", "l7-follow", "l7-decide", "l7-approve", "l7-attack", "l7-job"];
 const lesson6 = ["l6-why", "l6-skip", "l6-chunk", "l6-words", "l6-hybrid", "l6-rerank", "l6-measure", "l6-job"];
 async function story(id, i) {
@@ -731,7 +736,7 @@ async function phone(colorScheme) {
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "l5-why", "l6-why", "l7-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "sd-method", "sd-short", "fe-paint", "fe-render", "fe-vitals", "fe-search"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "l5-why", "l6-why", "l7-why", "gd-evalfail", "gd-ragfail", "db-deepfail", "sd-deepfail", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "sd-method", "sd-short", "fe-paint", "fe-render", "fe-vitals", "fe-search"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {

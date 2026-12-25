@@ -1,6 +1,7 @@
 import { quizPart } from "../quiz/part";
 import * as quiz from "../quiz/databases";
 import type { Track } from "../types";
+import { deep } from "../deep/db";
 import { basics } from "./basics";
 import { design } from "./design";
 import { inside } from "./inside";
@@ -16,5 +17,6 @@ export const databases: Track = {
     { title: "How it works inside", about: "Pages, indexes, plans, joins, transactions, locks and versions.", meta: `${inside.length + 1} parts, 7 exercises, a quiz`, parts: [...inside, quizPart("db-quizinside", "How it works inside", quiz.inside, inside)] },
     { title: "In production", about: "Slow queries, long lists, changing tables, connections, growing, choosing and safety.", meta: `${production.length + 1} parts, 1 exercise, a quiz`, parts: [...production, quizPart("db-quizprod", "In production", quiz.production, production)] },
     { title: "Choose and design", about: "When to use which database, caches, copies, data for AI, and four systems that you design yourself.", meta: `${design.length + 1} parts, 2 exercises, 4 designs, a quiz`, parts: [...design, quizPart("db-quizchoose", "Choose and design", quiz.choose, design)] },
+    { title: "Go deeper", about: "Optional. Two real nights with a lost database, payments to repair, and a hard interview.", meta: `${deep.length} parts, 1 exercise`, parts: deep },
   ],
 };

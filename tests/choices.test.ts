@@ -8,6 +8,7 @@ import { backend } from "@/content/backend/course";
 import { databases } from "@/content/db/course";
 import { designs } from "@/content/db/designs";
 import { frontend } from "@/content/front/course";
+import { agentsDeep, evaluation } from "@/content/deep/lessons";
 import { lesson5 } from "@/content/lesson5";
 import { lesson6 } from "@/content/lesson6";
 import { lesson7 } from "@/content/lesson7";
@@ -32,7 +33,7 @@ function guesses() {
     walk(props.children as ReactNode, at);
   };
   const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
-  for (const p of [...[databases, backend, frontend, system].flatMap((c) => c.sections.flatMap((s) => s.parts)), ...lesson5.parts, ...lesson6.parts, ...lesson7.parts]) walk(p.body, p.id);
+  for (const p of [...[databases, backend, frontend, system].flatMap((c) => c.sections.flatMap((s) => s.parts)), ...lesson5.parts, ...lesson6.parts, ...lesson7.parts, ...evaluation, ...agentsDeep]) walk(p.body, p.id);
   quiet.mockRestore();
   return found;
 }

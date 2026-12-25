@@ -413,4 +413,41 @@ create table visit_treatments (
       { name: "a treatment needs a price", run: (t) => refuses(t, "insert into treatments (id, name) values (102, 'Mystery')", "A treatment without a price was accepted.") },
     ],
   },
+  "db-deeppay": {
+    title: "repair payments that were counted twice",
+    setup: `create table payments (
+  id int primary key,
+  order_id int not null references orders,
+  provider_ref text,               -- the number of the payment provider. Cash has none
+  amount_cents int not null check (amount_cents > 0)
+);
+insert into payments select i, i, 'pay_' || i, 1000 + i from generate_series(1, 300) i;
+insert into payments values (301, 7, 'pay_301', 500), (302, 8, null, 700), (303, 8, null, 700);
+insert into payments select 400 + i, i, 'pay_' || i, 1000 + i from generate_series(1, 300, 25) i;
+insert into payments select 1000 + i, i, 'pay_' || i, 1000 + i from generate_series(1, 300, 100) i;`,
+    start: `-- payments (id, order_id, provider_ref, amount_cents)
+-- The webhook of the payment provider sometimes arrives two or three times,
+-- and every time a row was added. Repair it in two steps:
+-- 1. Remove the repeated rows. Of each provider_ref, the row with the lowest id stays.
+--    An order may have several real payments, and cash payments have no provider_ref.
+-- 2. Make sure that it can't happen again.
+delete from payments
+where order_id in (select order_id from payments group by order_id having count(*) > 1);
+`,
+    solution: `begin;
+delete from payments p
+using payments first
+where first.provider_ref = p.provider_ref and first.id < p.id;
+create unique index payments_provider_ref on payments (provider_ref);
+commit;`,
+    hints: ["What makes two rows the same payment? Not the order. The number of the provider.", "Join the table with itself: delete from payments p using payments first where first.provider_ref = p.provider_ref and first.id < p.id. NULL is never equal to NULL, so cash stays.", "A unique index on provider_ref refuses the next copy. In Postgres, many NULLs are still allowed in it."],
+    tests: [
+      { name: "every provider number is there once", run: async (t) => { const [r] = await t.sql("select count(*)::int as n from (select provider_ref from payments where provider_ref is not null group by 1 having count(*) > 1) x"); if (r?.n) fail(`${r.n} provider numbers are still there more than once.`); } },
+      { name: "no real payment is lost", run: async (t) => { const [r] = await t.sql("select count(distinct provider_ref)::int as n from payments"); if (r?.n !== 301) fail(`There were 301 real payments through the provider. Now there are ${r?.n}.`); } },
+      { name: "the first row of each payment stayed", run: async (t) => { const [r] = await t.sql("select count(*)::int as n from payments where id > 303"); if (r?.n) fail(`${r.n} of the later copies are still there.`); } },
+      { name: "both cash payments are still there", run: async (t) => { const [r] = await t.sql("select count(*)::int as n from payments where provider_ref is null"); if (r?.n !== 2) fail(`There were 2 cash payments. Now there are ${r?.n}.`); } },
+      { name: "the same provider number is refused from now on", run: (t) => refuses(t, "insert into payments values (900, 7, 'pay_7', 1007)", "The payment pay_7 could be saved a second time.") },
+      { name: "a second real payment and more cash still work", run: async (t) => { await accepts(t, "insert into payments values (901, 7, 'pay_901', 100)", "Order 7 can't be paid in parts any more."); await accepts(t, "insert into payments values (902, 8, null, 100)", "A cash payment was refused."); } },
+    ],
+  },
 };

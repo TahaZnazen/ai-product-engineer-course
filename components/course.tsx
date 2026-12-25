@@ -9,6 +9,7 @@ import { labs } from "@/content/labs";
 import { lesson1 } from "@/content/lesson1";
 import { lesson2 } from "@/content/lesson2";
 import { lesson3 } from "@/content/lesson3";
+import { agentsDeep, evaluation } from "@/content/deep/lessons";
 import { lesson5 } from "@/content/lesson5";
 import { lesson6 } from "@/content/lesson6";
 import { lesson7 } from "@/content/lesson7";
@@ -32,6 +33,8 @@ const courses: Track[] = [
       ...lessons.map((l) => ({ title: `Lesson ${l.n}: ${l.title}`, about: l.about, meta: `${l.parts.length} parts, 3 code exercises, a quiz`, parts: l.parts })),
       { title: "Lesson 4: The agent loop", about: "What a loop is, when you need one, and how to keep it safe.", meta: "11 parts, on its own page", parts: [{ id: FOUR, nav: "The agent loop", title: "The agent loop", body: null }] },
       ...[lesson5, lesson6, lesson7].map((l) => ({ title: `Lesson ${l.n}: ${l.title}`, about: l.about, meta: `${l.parts.length} parts, 3 code exercises, a quiz`, parts: l.parts })),
+      { title: "Go deeper: evaluation", about: "Optional, after lesson 3. A real failure, a report to repair, and a hard interview.", meta: `${evaluation.length} parts, 1 code exercise`, parts: evaluation },
+      { title: "Go deeper: retrieval and agents", about: "Optional, after lesson 7. A chatbot in front of a tribunal, an agent to repair, and a hard interview.", meta: `${agentsDeep.length} parts, 1 code exercise`, parts: agentsDeep },
     ],
   },
   { name: "Working with agents", short: "Agents", page: "agents", about: "How to use Claude, Claude Code and other agents well in daily work. Start here at any time.", last: "lastAgents", ids: "wa-", sections },
