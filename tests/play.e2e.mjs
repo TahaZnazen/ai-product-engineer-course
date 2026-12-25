@@ -325,6 +325,9 @@ const trackSections = {
   l5: () => Promise.all([...lesson5.slice(0, 4).map((id) => story(id, 0)), lesson("l5-why", (id) => /quiz|project/.test(id))]),
   l5b: () => Promise.all(lesson5.slice(4).map((id) => story(id, 0))),
   l5p: () => Promise.all(lesson5.map((id) => story(id, 1))),
+  l7: () => Promise.all([...lesson7.slice(0, 4).map((id) => story(id, 0)), lesson("l7-why", (id) => /quiz|project/.test(id))]),
+  l7b: () => Promise.all(lesson7.slice(4).map((id) => story(id, 0))),
+  l7p: () => Promise.all(lesson7.map((id) => story(id, 1))),
   l6: () => Promise.all([...lesson6.slice(0, 4).map((id) => story(id, 0)), lesson("l6-why", (id) => /quiz|project/.test(id))]),
   l6b: () => Promise.all(lesson6.slice(4).map((id) => story(id, 0))),
   l6p: () => Promise.all(lesson6.map((id) => story(id, 1))),
@@ -411,6 +414,7 @@ const systemBlocks = ["sd-method", "sd-estimate", "sd-available", "sd-replicate"
 const systemCases = ["sd-short", "sd-feed", "sd-drive", "sd-gateway", "sd-runner"];
 const frontend = ["fe-paint", "fe-js", "fe-events", "fe-css", "fe-render", "fe-state", "fe-fetch", "fe-where", "fe-vitals", "fe-access", "fe-security", "fe-search", "fe-chat"];
 const lesson5 = ["l5-why", "l5-cache", "l5-pay", "l5-budget", "l5-tools", "l5-long", "l5-price", "l5-job"];
+const lesson7 = ["l7-why", "l7-filter", "l7-three", "l7-follow", "l7-decide", "l7-approve", "l7-attack", "l7-job"];
 const lesson6 = ["l6-why", "l6-skip", "l6-chunk", "l6-words", "l6-hybrid", "l6-rerank", "l6-measure", "l6-job"];
 async function story(id, i) {
   const p = await open({ viewport: i ? { width: 375, height: 740 } : { width: 1000, height: 800 }, colorScheme: i ? "dark" : "light" });
@@ -427,7 +431,7 @@ async function story(id, i) {
   const firsts = [];
   for (let n = 0; n < count; n++) {
     const next = p.locator("[data-next]");
-    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed], .screen [data-bench], .screen [data-slide], .screen [data-logs], .screen [data-press], .screen [data-search]").count();
+    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed], .screen [data-bench], .screen [data-slide], .screen [data-logs], .screen [data-press], .screen [data-search], .screen [data-queue]").count();
     if (n < count - 1 && waits && await next.isEnabled()) errors.push(`${id}, screen ${n + 1}: goes on without a try`);
     const wide = async (what) => { if (await tooWide(p) > 0) errors.push(`${id}, screen ${n + 1}: too wide after ${what}`); };
     await wide("opening");
@@ -465,6 +469,12 @@ async function story(id, i) {
     for (const x of await p.$$(".screen [data-search]")) for (const b of await x.$$("button")) { await b.click(); await p.waitForFunction(() => document.querySelector("[data-search]").dataset.busy === "false", null, { timeout: 30000 }); await wide("a search"); }
     for (const x of await p.$$(".screen [data-press]")) for (const b of await x.$$("button:not([disabled])")) { await b.click(); await wide("a press"); }
     for (const x of await p.$$(".screen [data-logs]")) { for (const b of await x.$$(".row button")) await b.click(); await (await x.$("input")).fill("r-42"); await wide("the logs"); }
+    // Everything is approved, one request after the other, and the two harmful ones are shown at the end.
+    if (await p.locator(".screen [data-queue]").count()) {
+      await p.click("[data-queue] >> text=Details");
+      for (let k = 0; k < 20; k++) await p.click("[data-queue] button.go");
+      if (!(await p.innerText("[data-queue]")).includes("You approved 20 of 20, and 2 of the 2 harmful ones")) errors.push(`${id}: the queue counts wrongly`);
+    }
     for (const x of await p.$$(".screen [data-slide] input")) await x.fill(await x.getAttribute("max"));
     if (await p.locator(".screen [data-waiting]").count()) await p.fill("#waiting", "30");
     for (const x of await p.$$(".screen [data-design]")) await designer(p, x);
@@ -648,7 +658,7 @@ async function phone(colorScheme) {
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "l5-why", "l6-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "sd-method", "sd-short", "fe-paint", "fe-render", "fe-vitals", "fe-search"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "l5-why", "l6-why", "l7-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "sd-method", "sd-short", "fe-paint", "fe-render", "fe-vitals", "fe-search"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {

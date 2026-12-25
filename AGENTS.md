@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4`, `key`, `l5`, `l5b`, `l5p`, `l6`, `l6b`, `l6p` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4`, `key`, `l5`, `l5b`, `l5p`, `l6`, `l6b`, `l6p`, `l7`, `l7b`, `l7p` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -30,7 +30,7 @@ Nothing finds a new lesson by itself. Change all of these:
 3. `components/course.tsx`: the `lessons` list, the `later` list ("not written yet"), and the text "3 code exercises"
 4. `tests/play.e2e.mjs`: the list `[1, 2, 3]` in `phone()`, and a line in `playgrounds()` for each new widget
 
-Lesson 6 is the model for the next lessons: parts in steps, then a quiz and a project. Its contracts, questions and searches are in `content/retrieval/`, its widgets in `components/retrieval.tsx`. Every measured number in its text is checked by `tests/retrieval.test.ts`, so a changed word in a contract changes the text. Lesson 5 is built the same way: `content/context/run.ts` has the experiments (a cache that really compares requests, and the prices with their date), `components/context.tsx` the widgets, `tests/context.test.ts` checks the numbers. The search by meaning of lesson 6 uses an open model in `public/embed` (made by `scripts/embed.ts`, licence beside it) and runs without a key.
+Lesson 6 is the model for the next lessons: parts in steps, then a quiz and a project. Its contracts, questions and searches are in `content/retrieval/`, its widgets in `components/retrieval.tsx`. Every measured number in its text is checked by `tests/retrieval.test.ts`, so a changed word in a contract changes the text. Lesson 5 is built the same way: `content/context/run.ts` has the experiments (a cache that really compares requests, and the prices with their date), `components/context.tsx` the widgets, `tests/context.test.ts` checks the numbers. Lesson 7: `content/guard/run.ts` (attacks, checks, and a script that obeys every attack), `components/guard.tsx`, `tests/guard.test.ts`. The search by meaning of lesson 6 uses an open model in `public/embed` (made by `scripts/embed.ts`, licence beside it) and runs without a key.
 
 The lab of lesson 4 is `public/desk-lab.ts`, and `tests/desk-lab.test.ts` shows that it can be solved.
 

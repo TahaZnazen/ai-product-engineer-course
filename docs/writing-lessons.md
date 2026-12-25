@@ -84,7 +84,6 @@ The owner has a private plan with the full details. Ask for it before you start 
 
 | Lesson | The question it answers |
 |---|---|
-| 7. Security and human approval | When is human approval only theatre? |
 | 8. Connecting to client systems | Why is MCP not a security layer? |
 | 9. Crash recovery and attack | What happens if it crashes between doing the work and recording it? |
 | 10. Going live with approval | What would justify a second agent? |

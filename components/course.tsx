@@ -11,6 +11,7 @@ import { lesson2 } from "@/content/lesson2";
 import { lesson3 } from "@/content/lesson3";
 import { lesson5 } from "@/content/lesson5";
 import { lesson6 } from "@/content/lesson6";
+import { lesson7 } from "@/content/lesson7";
 import { system } from "@/content/system/course";
 import { AllOpen, missing, useAllOpen } from "@/components/open";
 import { KeyPage, useKeys } from "@/components/key";
@@ -21,7 +22,7 @@ import type { Part, Track } from "@/content/types";
 const lessons = [lesson1, lesson2, lesson3];
 /** Lesson 4 is a separate page with its own progress: one entry here, and its 11 parts are counted from its own storage. */
 const FOUR = "lesson-4", fourParts = 11;
-const later = ["Lesson 7. Security and human approval", "Lesson 8. Connecting to client systems", "Lesson 9. Crash recovery and attack", "Lesson 10. Going live with approval", "Lesson 11. Choosing models", "Lesson 12. Handover"];
+const later = ["Lesson 8. Connecting to client systems", "Lesson 9. Crash recovery and attack", "Lesson 10. Going live with approval", "Lesson 11. Choosing models", "Lesson 12. Handover"];
 const courses: Track[] = [
   {
     name: "AI lessons", short: "Lessons", page: "lessons", last: "last", later,
@@ -29,7 +30,7 @@ const courses: Track[] = [
     sections: [
       ...lessons.map((l) => ({ title: `Lesson ${l.n}: ${l.title}`, about: l.about, meta: `${l.parts.length} parts, 3 code exercises, a quiz`, parts: l.parts })),
       { title: "Lesson 4: The agent loop", about: "What a loop is, when you need one, and how to keep it safe.", meta: "11 parts, on its own page", parts: [{ id: FOUR, nav: "The agent loop", title: "The agent loop", body: null }] },
-      ...[lesson5, lesson6].map((l) => ({ title: `Lesson ${l.n}: ${l.title}`, about: l.about, meta: `${l.parts.length} parts, 3 code exercises, a quiz`, parts: l.parts })),
+      ...[lesson5, lesson6, lesson7].map((l) => ({ title: `Lesson ${l.n}: ${l.title}`, about: l.about, meta: `${l.parts.length} parts, 3 code exercises, a quiz`, parts: l.parts })),
     ],
   },
   { name: "Working with agents", short: "Agents", page: "agents", about: "How to use Claude, Claude Code and other agents well in daily work. Start here at any time.", last: "lastAgents", ids: "wa-", sections },
