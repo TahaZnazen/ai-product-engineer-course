@@ -1,4 +1,4 @@
-/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | db4 | gym | misc> */
+/** Plays the whole course like a learner. Run: node tests/play.e2e.mjs <folder with the built site> <1 | 2 | 3 | agents | claude | senior | interview | db1 | db2 | db3 | db4 | stories1 | stories2 | stories3 | misc> */
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -140,7 +140,7 @@ async function front() {
   await home();
   await says(".total", `1 of ${total} parts`);
   await says(".hero .row", "Continue: ");
-  await says(".courses li:nth-child(3)", "1 of 38 parts, 0 of 15 exercises");
+  await says(".courses li:nth-child(3)", "1 of 45 parts, 0 of 17 exercises");
   await says(".courses li:nth-child(1)", "Start");
   // Lesson 4 counts its own parts.
   await p.goto(`${base}#lesson-4`);
@@ -169,7 +169,9 @@ async function front() {
 /** The other sections of the track: played like a lesson, then their widgets. */
 const trackSections = {
   db1: () => lesson("db-why"),
-  gym,
+  stories1: () => Promise.all(stories.slice(0, 4).map((id) => story(id, 0))),
+  stories2: () => Promise.all(stories.slice(4).map((id) => story(id, 0))),
+  stories3: () => Promise.all(stories.map((id) => story(id, 1))),
   db2: () => lesson("db-pages"),
   db3: () => lesson("db-slow"),
   async db4() {
@@ -242,60 +244,40 @@ const trackSections = {
   },
 };
 
-/** The story of the gym, once for each place where the first booking can be written. */
-async function gym() {
-  for (const [i, viewport] of [{ width: 1000, height: 800 }, { width: 375, height: 740 }, { width: 1000, height: 800 }].entries()) {
-    const p = await open({ viewport, colorScheme: i === 1 ? "dark" : "light" });
-    await p.goto(`${base}#db-gym`);
-    const box = "[data-walk=gym]";
-    let n = 0;
-    const press = (name) => p.click(`${box} button:text-is("${name}")`);
-    const next = async (name) => {
-      if (await tooWide(p) > 0) errors.push(`gym, screen ${n + 1} is too wide`);
-      if (shots && i < 2) await p.screenshot({ path: `${shots}/gym-${i}-${n}.png`, fullPage: true });
-      n++;
-      if (name) await press(name);
-    };
-    await p.waitForSelector(box);
-    if (await p.locator(".keep").count()) errors.push("gym: the answer is visible on the first screen");
-    if (await p.isEnabled(`${box} button:text-is("The next morning")`)) errors.push("gym: goes on without a guess");
-    await press(["Next to Sara", "Next to Yoga", "I do not know"][i]);
-    await next("The next morning");
-    for (const way of [i === 1 ? "Write Omar in place of Sara" : "Write Boxing in place of Yoga", "Add a second column", "Write both into the box"]) await press(way);
-    await p.waitForSelector(`text=${i === 1 ? "Sarah" : "Yoga for kids"}`);
-    await next("So what is wrong here?");
-    await press("Sara");
-    if (await p.isEnabled(`${box} button:text-is("Give it a home")`)) errors.push("gym: the wrong word is enough");
-    await press("books");
-    await next("Give it a home");
-    await press("Mia, number 3");
-    await press("Yoga, number 10");
-    await p.waitForSelector("text=Look at the sentence again");
-    for (const [who, what] of [["Sara, number 1", "Yoga, number 10"], ["Sara, number 1", "Boxing, number 11"], ["Omar, number 2", "Yoga, number 10"]]) { await press(who); await press(what); }
-    await p.waitForSelector("text=Three bookings, three rows.");
-    await next("Does it hold?");
-    for (const q of ["How many people come to Yoga?", "Which classes does Sara have?", "Sara cancels Boxing"]) await press(q);
-    await next("One more thing");
-    await press("In members");
-    await press("In bookings");
-    await next("Now the name");
-    await next("Use it somewhere else");
-    for (const pair of await p.$$("[data-pair]")) for (const b of await pair.$$("button:first-child")) await b.click();
-    if (await p.locator("text=But usually it is different").count() !== 2) errors.push("gym: two of the four pairs should be different");
-    await next("Let the real database try");
-    await sql(p, await p.waitForSelector("[data-sql=gym]"));
-    await p.reload();
-    await p.waitForSelector("text=Now in a real database");
-    await next("One last thing");
-    await p.fill("#explain", "Each booking is its own thing and needs its own row.");
-    await press("Compare with my answer");
-    await p.waitForSelector("text=One way to say it");
-    await next();
-    if (await p.locator(".keep").count() !== 1) errors.push("gym: the sentence to remember is missing at the end");
-    await press("Start the story again");
-    await p.waitForSelector("text=Then the phone rings");
+/** Every story, on a computer and on a phone: each choice is pressed, and the reader can go on only after that. */
+const stories = ["db-gym", "db-leave", "db-twice", "db-totals", "db-strict", "db-years", "db-review", "db-vet"];
+async function story(id, i) {
+  const p = await open({ viewport: i ? { width: 375, height: 740 } : { width: 1000, height: 800 }, colorScheme: i ? "dark" : "light" });
+  await p.goto(`${base}#${id}`);
+  await p.waitForSelector("[data-walk]");
+  if (await p.locator(".keep").count()) errors.push(`${id}: the answer is visible on the first screen`);
+  const count = await p.locator(".steps i").count();
+  for (let n = 0; n < count; n++) {
+    const next = p.locator("[data-next]");
+    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-fill], .screen [data-halve]").count();
+    if (n < count - 1 && waits && await next.isEnabled()) errors.push(`${id}, screen ${n + 1}: goes on without a try`);
+    const wide = async (what) => { if (await tooWide(p) > 0) errors.push(`${id}, screen ${n + 1}: too wide after ${what}`); };
+    await wide("opening");
+    for (const g of await p.$$(".screen [data-guess]")) for (const b of await g.$$(".row button")) { await b.click(); if ((await g.$eval("[aria-live]", (e) => e.textContent)).length < 15) errors.push(`${id}, screen ${n + 1}: a choice says nothing`); await wide("a guess"); }
+    for (const x of await p.$$(".screen [data-buckets] .q")) for (const b of await x.$$("button")) await b.click();
+    for (const x of await p.$$(".screen [data-both] .yesno")) for (const b of (await x.$$("button")).reverse()) await b.click();
+    for (const x of await p.$$(".screen [data-hunt] button")) await x.click();
+    for (let k = 0; k < 40 && await p.locator(".screen [data-halve] button").count(); k++) await p.locator(".screen [data-halve] button").nth(k % 2).click();
+    if (await p.locator(".screen [data-fill]").count()) for (const [who, what] of [["Mia", "Yoga"], ["Sara", "Yoga"], ["Sara", "Boxing"], ["Omar", "Yoga"]]) { await p.click(`[data-fill] button:has-text("${who} is number")`); await p.click(`[data-fill] button:has-text("${what} is number")`); }
+    for (const x of await p.$$(".screen [data-reveal] button")) await x.click();
+    if (!i) for (const el of await p.$$(".screen [data-sql]")) await sql(p, el);
+    if (!i) for (const el of await p.$$(".screen [data-lab]")) await lab(p, el);
+    for (const x of await p.$$(".screen [data-explain]")) { await (await x.$("textarea")).fill("This is my own way to say it."); await (await x.$("button")).click(); await x.waitForSelector(".says"); }
+    await wide("everything");
+    if (shots) { await p.waitForTimeout(350); await p.locator("[data-walk]").screenshot({ path: `${shots}/s${i}-${id}-${n}.png` }); }
+    if (n < count - 1) await next.click({ timeout: 3000 }).catch(() => { throw new Error(`${id}, screen ${n + 1}: cannot go on`); });
   }
-  console.log("gym: played three times");
+  if (await p.locator(".keep").count() !== 1) errors.push(`${id}: the sentence to remember is missing at the end`);
+  await p.reload();
+  await p.waitForSelector(".keep");
+  await p.click("[data-again]");
+  await p.waitForFunction(() => document.querySelectorAll(".steps i.on").length === 1);
+  console.log(`${id}, ${i ? "phone" : "computer"}: ${count} screens`);
 }
 
 /** Tries every choice of a design. The good ones come last, so at the end nothing may break. */

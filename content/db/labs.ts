@@ -288,4 +288,129 @@ limit 20;`,
       { name: "15 pages or fewer", run: (t) => reads(t, mine(t), 15) },
     ],
   },
+  "db-repair": {
+    title: "Sami's bike shop",
+    setup: "drop table order_items, orders, products, customers",
+    start: `-- Repair these three tables. Keep the names.
+--  customers: an email is required, and nobody shares one
+--  bikes:     the price is a whole number in price_cents, required and not negative
+--  rentals:   both links must point at something real
+--             starts_on is a real date, and ends_on is not before it
+--             price_cents is what this customer paid, required
+--  Remove rented_bikes and customer_phone. Give customers a phone, which may be empty.
+
+create table customers (
+  id int primary key,
+  name text not null,
+  email text,
+  rented_bikes text
+);
+
+create table bikes (
+  id int primary key,
+  name text not null,
+  price_per_day float
+);
+
+create table rentals (
+  id int primary key,
+  customer_id int,
+  bike_id int not null references bikes,
+  customer_phone text,
+  starts_on text,
+  ends_on date not null
+);
+`,
+    solution: `create table customers (
+  id int primary key,
+  name text not null,
+  email text not null unique,
+  phone text
+);
+
+create table bikes (
+  id int primary key,
+  name text not null,
+  price_cents int not null check (price_cents >= 0)
+);
+
+create table rentals (
+  id int primary key,
+  customer_id int not null references customers,
+  bike_id int not null references bikes,
+  starts_on date not null,
+  ends_on date not null,
+  price_cents int not null check (price_cents >= 0),
+  check (ends_on >= starts_on)
+);`,
+    hints: ["Start with customers: email text not null unique, and phone text. Delete the line with rented_bikes.", "A link needs two things: not null, and references customers.", "A rule about two columns gets its own line at the end of the table: check (ends_on >= starts_on)."],
+    tests: [
+      { name: "a normal rental works", run: async (t) => { await accepts(t, "insert into customers (id, name, email, phone) values (1, 'Lina', 'lina@example.com', '555-01'), (2, 'Omar', 'omar@example.com', null)", "Two normal customers were refused."); await accepts(t, "insert into bikes (id, name, price_cents) values (7, 'Red one', 1500)", "A normal bike was refused."); await accepts(t, "insert into rentals (id, customer_id, bike_id, starts_on, ends_on, price_cents) values (1, 1, 7, '2026-07-01', '2026-07-03', 3000)", "A normal rental was refused."); } },
+      { name: "nobody can share an email, or leave it out", run: async (t) => { await refuses(t, "insert into customers (id, name, email) values (3, 'Lina again', 'lina@example.com')", "Two customers now have the same email."); await refuses(t, "insert into customers (id, name) values (4, 'No email')", "A customer without an email was accepted."); } },
+      { name: "a bike needs a sensible price", run: async (t) => { await refuses(t, "insert into bikes (id, name) values (8, 'No price')", "A bike without a price was accepted."); await refuses(t, "insert into bikes (id, name, price_cents) values (9, 'Minus', -5)", "A bike for -5 cents was accepted."); } },
+      { name: "a rental belongs to a customer who exists", run: async (t) => { await refuses(t, "insert into rentals (id, customer_id, bike_id, starts_on, ends_on, price_cents) values (2, 99, 7, '2026-07-01', '2026-07-03', 3000)", "Customer 99 doesn't exist, and has a rental."); await refuses(t, "insert into rentals (id, bike_id, starts_on, ends_on, price_cents) values (3, 7, '2026-07-01', '2026-07-03', 3000)", "A rental without a customer was accepted."); } },
+      { name: "the dates are real, and in the right order", run: async (t) => { await refuses(t, "insert into rentals (id, customer_id, bike_id, starts_on, ends_on, price_cents) values (4, 1, 7, 'next week', '2026-07-03', 3000)", "\"next week\" was accepted as a date."); await refuses(t, "insert into rentals (id, customer_id, bike_id, starts_on, ends_on, price_cents) values (5, 1, 7, '2026-07-05', '2026-07-03', 3000)", "The bike came back before it was rented."); } },
+      { name: "a rental knows its own price", run: (t) => refuses(t, "insert into rentals (id, customer_id, bike_id, starts_on, ends_on) values (6, 1, 7, '2026-07-01', '2026-07-03')", "A rental without a price was accepted.") },
+      { name: "the list in one box and the copied phone are gone", run: async (t) => { const left = await t.sql("select table_name || '.' || column_name as c from information_schema.columns where table_schema = 'public' and column_name in ('rented_bikes', 'customer_phone')"); if (left.length) fail(`Still there: ${left.map((r) => r.c).join(", ")}.`); } },
+    ],
+  },
+  "db-vet": {
+    title: "the vet's database",
+    start: `-- Six tables. The tests use these names:
+--  owners            id, name, phone
+--  animals           id, name
+--  animal_owners     animal_id, owner_id                  a couple can share a dog
+--  visits            id, animal_id, visited_on
+--  treatments        id, name, price_cents                the price list of today
+--  visit_treatments  visit_id, treatment_id, price_cents  what was paid on that day
+--
+-- Everything is required, except the phone.
+
+create table owners (
+  id int primary key,
+  name text not null,
+  phone text
+);
+`,
+    solution: `create table owners (
+  id int primary key,
+  name text not null,
+  phone text
+);
+create table animals (
+  id int primary key,
+  name text not null
+);
+create table animal_owners (
+  animal_id int references animals,
+  owner_id int references owners,
+  primary key (animal_id, owner_id)
+);
+create table visits (
+  id int primary key,
+  animal_id int not null references animals,
+  visited_on date not null
+);
+create table treatments (
+  id int primary key,
+  name text not null,
+  price_cents int not null check (price_cents >= 0)
+);
+create table visit_treatments (
+  visit_id int references visits,
+  treatment_id int references treatments,
+  price_cents int not null check (price_cents >= 0),
+  primary key (visit_id, treatment_id)
+);`,
+    hints: ["Make the tables without links first: owners, animals, treatments. A table can only point at one that already exists.", "A link table is short: two columns with references, and primary key (animal_id, owner_id), so the same pair can't be there twice.", "visit_treatments is a link table with one more column, price_cents int not null."],
+    tests: [
+      { name: "a couple can share a dog", run: async (t) => { await accepts(t, "insert into owners (id, name) values (1, 'Anna'), (2, 'Ben')", "The owners were refused."); await accepts(t, "insert into animals (id, name) values (10, 'Rex'), (11, 'Mimi')", "The animals were refused."); await accepts(t, "insert into animal_owners (animal_id, owner_id) values (10, 1), (10, 2), (11, 1)", "Anna and Ben can't share Rex."); } },
+      { name: "but nobody owns the same dog twice", run: (t) => refuses(t, "insert into animal_owners (animal_id, owner_id) values (10, 1)", "Anna owns Rex twice now.") },
+      { name: "one visit can have several treatments", run: async (t) => { await accepts(t, "insert into treatments (id, name, price_cents) values (100, 'Vaccination', 4500), (101, 'Claws', 1200)", "The price list was refused."); await accepts(t, "insert into visits (id, animal_id, visited_on) values (1000, 10, '2026-11-03')", "A normal visit was refused."); await accepts(t, "insert into visit_treatments (visit_id, treatment_id, price_cents) values (1000, 100, 4500), (1000, 101, 1200)", "Two treatments in one visit were refused."); } },
+      { name: "new prices in January don't change the bill from November", run: async (t) => { await accepts(t, "update treatments set price_cents = 5000 where id = 100", "The price can't be changed."); const [r] = await t.sql("select sum(price_cents)::int as total from visit_treatments where visit_id = 1000"); if (r?.total !== 5700) fail(`The old bill was 5700 cents. Now it says ${r?.total}.`); } },
+      { name: "a visit needs an animal that exists", run: async (t) => { await refuses(t, "insert into visits (id, animal_id, visited_on) values (1001, 99, '2026-11-04')", "Animal 99 doesn't exist, and had a visit."); await refuses(t, "insert into visits (id, visited_on) values (1002, '2026-11-04')", "A visit without an animal was accepted."); } },
+      { name: "an animal with visits can't be deleted by accident", run: async (t) => { await accepts(t, "delete from animal_owners where animal_id = 10", "The links to the owners can't be removed."); await refuses(t, "delete from animals where id = 10", "Rex is gone, and so is the record of his visit."); } },
+      { name: "a treatment needs a price", run: (t) => refuses(t, "insert into treatments (id, name) values (102, 'Mystery')", "A treatment without a price was accepted.") },
+    ],
+  },
 };

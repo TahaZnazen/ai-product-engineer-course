@@ -31,6 +31,19 @@ Three code exercises per lesson. Each is a function the reader will really use a
 - Say where an idea stops working. Every technique has a "do not use this when".
 - No hype, no emoji, no "simply" or "just", no summary of what was said a moment ago.
 
+## Parts told as a story
+
+The owner tried this form and wants it for new parts. `content/db/tables.tsx` is the model. Older parts will follow.
+
+- One story runs through the whole section, with people who have names and small, real problems.
+- One idea on each screen, and 5 to 10 screens in a part.
+- The reader guesses first. Each choice gets its own answer, also the wrong ones, and nobody is made to feel stupid.
+- It breaks in front of the reader, with real rows or a real query.
+- The name of the idea comes at the end, when the reader already has it. Never put it, or the sentence to remember, on the first screen.
+- Then the same idea in other situations, an answer in the reader's own words, and an open question that starts the next part.
+
+How it sounds: like a colleague who explains it at your desk. Use contractions and "I'd do this, because". Let short and long sentences mix. A little humour is welcome. Avoid the tricks that make text sound like a machine: "not X, but Y", a dramatic one-line sentence at the end of a paragraph, three of everything, and a lesson after each example.
+
 ## Facts
 
 - Open the primary source and link it at the end of the lesson. If you read only the abstract, do not claim more than the abstract says.

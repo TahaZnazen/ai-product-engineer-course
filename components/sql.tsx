@@ -17,7 +17,7 @@ function Output({ a }: { a: Answer }) {
     const time = lines.find((l) => l.startsWith("Execution Time"))?.replace("Execution Time: ", "");
     return <>{top && <p><b className="pages">{pages.toLocaleString("en")} pages</b>{time && `, ${time}`}</p>}<pre>{lines.join("\n")}</pre></>;
   }
-  if (a.fields.length === 0) return <p className="small mono">{a.sql.replace(/\s+/g, " ").slice(0, 60)}{a.sql.length > 60 && " ..."} <b className="fine">done</b>{a.changed > 0 && `, ${a.changed.toLocaleString("en")} rows`}, {a.ms.toFixed(1)} ms</p>;
+  if (a.fields.length === 0) return <p className="small mono">{a.sql.replace(/\s+/g, " ").slice(0, 60)}{a.sql.length > 60 && " ..."} <b className="fine">done</b>{a.changed > 0 && `, ${a.changed.toLocaleString("en")} ${a.changed === 1 ? "row" : "rows"}`}, {a.ms.toFixed(1)} ms</p>;
   return <div>
     <div className="grid" tabIndex={0} role="region" aria-label="Rows"><table><thead><tr>{a.fields.map((f) => <th key={f}>{f}</th>)}</tr></thead>
       <tbody>{a.rows.map((r, i) => <tr key={i}>{a.fields.map((f) => <td key={f} className={r[f] === null ? "null" : ""}>{text(r[f])}</td>)}</tr>)}</tbody></table></div>

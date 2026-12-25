@@ -2,6 +2,18 @@
 export type Try = { name: string; sql: string; keep?: boolean; fails?: string; pages?: number[]; shows?: string[]; /** The last answer has no rows. */ none?: boolean };
 const X = "explain (analyze, buffers)\n";
 
+const GYM = `create table members (id int primary key, name text not null);
+create table classes (id int primary key, name text not null, starts text not null);
+create table bookings (
+  member_id int not null references members,
+  class_id int not null references classes,
+  booked_on date not null default current_date,
+  primary key (member_id, class_id)
+);
+insert into members values (1, 'Sara'), (2, 'Omar'), (3, 'Mia');
+insert into classes values (10, 'Yoga', 'Mon 18:00'), (11, 'Boxing', 'Tue 19:00');
+insert into bookings (member_id, class_id) values (1, 10), (1, 11), (2, 10);`;
+
 export const playgrounds: Record<string, { setup?: string; examples: Try[] }> = {
   why: { examples: [
     { name: "Look around", sql: "select * from customers limit 5;\nselect * from orders limit 5;\nselect * from order_items limit 5;\nselect * from products limit 5;" },
@@ -130,17 +142,7 @@ insert into nights select 12, d::date, 1 from generate_series('2026-08-10'::date
     { name: "Somebody else, from the 12th", sql: "-- Booking 2 wants the nights 12, 13 and 14\ninsert into nights\nselect 12, d::date, 2 from generate_series('2026-08-12'::date, '2026-08-14', '1 day') d;", fails: "duplicate key value violates unique constraint" },
     { name: "One day later", sql: "insert into nights\nselect 12, d::date, 2 from generate_series('2026-08-13'::date, '2026-08-14', '1 day') d;\nselect booking_id, min(night) as first_night, count(*) as nights from nights group by 1 order by 1;" },
   ] },
-  gym: { setup: `create table members (id int primary key, name text not null);
-create table classes (id int primary key, name text not null, starts text not null);
-create table bookings (
-  member_id int not null references members,
-  class_id int not null references classes,
-  booked_on date not null default current_date,
-  primary key (member_id, class_id)
-);
-insert into members values (1, 'Sara'), (2, 'Omar'), (3, 'Mia');
-insert into classes values (10, 'Yoga', 'Mon 18:00'), (11, 'Boxing', 'Tue 19:00');
-insert into bookings (member_id, class_id) values (1, 10), (1, 11), (2, 10);`, examples: [
+  gym: { setup: GYM, examples: [
     { name: "Who comes to Yoga?", sql: `-- This is how the table was made:
 -- create table bookings (
 --   member_id int not null references members,
@@ -156,5 +158,70 @@ where bookings.class_id = 10
 order by members.name;`, shows: ["Omar", "Sara"] },
     { name: "Sara presses the button twice", sql: "-- The page was slow, so she pressed again.\ninsert into bookings (member_id, class_id) values (1, 10);", fails: "duplicate key value violates unique constraint" },
     { name: "Mia books Boxing", sql: "insert into bookings (member_id, class_id) values (3, 11);\n\nselect members.name, classes.name as class\nfrom bookings\njoin members on members.id = bookings.member_id\njoin classes on classes.id = bookings.class_id\norder by 1, 2;", shows: ["Mia Boxing"] },
+  ] },
+  leave: { setup: `create table members (id int primary key, name text not null);
+create table bookings (member_id int not null, class_id int not null, primary key (member_id, class_id));
+insert into members values (1, 'Sara'), (2, 'Omar'), (3, 'Mia');
+insert into bookings values (1, 10), (1, 11), (2, 10);`, examples: [
+    { name: "Delete Sara, then ask twice", sql: "delete from members where id = 1;\n\n-- How many people come to Yoga?\nselect count(*) from bookings where class_id = 10;\n\n-- And who are they?\nselect members.name\nfrom bookings\njoin members on members.id = bookings.member_id\nwhere class_id = 10;", shows: ["2", "Omar"] },
+    { name: "Give number 1 to somebody new", sql: "delete from members where id = 1;\ninsert into members values (1, 'Nour'); -- her first day, she has booked nothing\n\nselect members.name, bookings.class_id\nfrom bookings\njoin members on members.id = bookings.member_id\norder by 1, 2;", shows: ["Nour 10", "Nour 11"] },
+  ] },
+  refuse: { setup: GYM, examples: [
+    { name: "Delete Sara", sql: "delete from members where id = 1;", fails: "violates foreign key constraint" },
+    { name: "Book for nobody", sql: "insert into bookings (member_id, class_id) values (99, 10); -- there is no member 99", fails: "violates foreign key constraint" },
+    { name: "Delete Mia", sql: "delete from members where id = 3; -- she has no bookings\nselect * from members order by id;", shows: ["2 Omar"] },
+  ] },
+  cascade: { setup: `create table classes (id int primary key, name text not null);
+create table bookings (id int primary key, class_id int not null references classes on delete cascade, member_id int not null);
+create table payments (id int primary key, booking_id int not null references bookings on delete cascade, cents int not null);
+insert into classes values (10, 'Yoga'), (11, 'Boxing');
+insert into bookings select i, case when i <= 340 then 10 else 11 end, i from generate_series(1, 500) i;
+insert into payments select i, i, 1000 from generate_series(1, 500) i;`, examples: [
+    { name: "Delete one class", sql: "select (select count(*) from bookings) as bookings, (select count(*) from payments) as payments;\n\ndelete from classes where id = 10; -- it says: 1 row\n\nselect (select count(*) from bookings) as bookings, (select count(*) from payments) as payments;", shows: ["500 500", "160 160"] },
+  ] },
+  bill: { setup: `create table classes (id int primary key, name text not null, price_cents int not null);
+create table bookings (id int primary key, member text not null, class_id int not null references classes, booked_on date not null, price_cents int not null);
+insert into classes values (10, 'Yoga', 1000);
+insert into bookings values (1, 'Sara', 10, '2026-03-02', 1000), (2, 'Sara', 10, '2026-03-09', 1000);`, examples: [
+    { name: "The price goes up", sql: "update classes set price_cents = 1200 where name = 'Yoga'; -- in April\n\nselect sum(c.price_cents) as march_from_the_class,\n       sum(b.price_cents) as march_from_the_booking\nfrom bookings b\njoin classes c on c.id = b.class_id\nwhere b.member = 'Sara';", shows: ["2400 2000"] },
+  ] },
+  fan: { setup: `create table members (id int primary key, name text not null);
+create table bookings (id int primary key, member_id int not null references members, class text not null);
+create table payments (id int primary key, member_id int not null references members, euros int not null);
+insert into members values (1, 'Sara'), (2, 'Omar');
+insert into bookings values (1, 1, 'Yoga'), (2, 1, 'Boxing'), (3, 2, 'Yoga');
+insert into payments values (1, 1, 20), (2, 1, 15), (3, 2, 20);`, examples: [
+    { name: "The report", sql: "select m.name, count(b.id) as bookings, sum(p.euros) as paid\nfrom members m\njoin bookings b on b.member_id = m.id\njoin payments p on p.member_id = m.id\ngroup by m.name\norder by m.name;", shows: ["Omar 1 20", "Sara 4 70"] },
+    { name: "Look at the rows first", sql: "select m.name, b.class, p.euros\nfrom members m\njoin bookings b on b.member_id = m.id\njoin payments p on p.member_id = m.id\norder by m.name, b.class, p.euros;", shows: ["Sara Boxing 15", "Sara Yoga 20"] },
+    { name: "Count each thing alone", sql: "select m.name,\n  (select count(*) from bookings b where b.member_id = m.id) as bookings,\n  (select sum(euros) from payments p where p.member_id = m.id) as paid\nfrom members m\norder by m.name;", shows: ["Sara 2 35"] },
+  ] },
+  things: { setup: `create table things (thing_id int not null, key text not null, value text);
+insert into things values (1,'type','member'),(1,'name','Sara'),(1,'age','31'),(2,'type','member'),(2,'name','Omar'),(2,'age','9'),(3,'type','member'),(3,'name','Mia'),(3,'Age','27'),(4,'type','class'),(4,'name','Yoga'),(4,'price','10');`, examples: [
+    { name: "Members over 18", sql: "-- One easy question. Sara is 31, Omar is 9, Mia is 27.\nselect n.value as name\nfrom things t\njoin things n on n.thing_id = t.thing_id and n.key = 'name'\njoin things a on a.thing_id = t.thing_id and a.key = 'age'\nwhere t.key = 'type' and t.value = 'member'\n  and a.value > '18'\norder by 1;", shows: ["Omar", "Sara"] },
+    { name: "Everything about Mia", sql: "select key, value from things where thing_id = 3;", shows: ["Age 27"] },
+  ] },
+  strict: { setup: `create table classes (
+  id int primary key,
+  name text not null check (name <> ''),
+  price_cents int not null check (price_cents >= 0),
+  starts_at timestamptz not null,
+  places int not null check (places > 0)
+);
+create table members (id int primary key, name text not null check (name <> ''), email text not null unique);
+insert into members values (1, 'Sara', 'sara@example.com');`, examples: [
+    { name: "Twelve euros, in words", sql: "insert into classes values (12, 'Spinning', 'twelve', '2026-08-12 18:00+02', 20);", fails: "invalid input syntax" },
+    { name: "Minus three places", sql: "insert into classes values (12, 'Spinning', 1200, '2026-08-12 18:00+02', -3);", fails: "violates check constraint" },
+    { name: "Sara signs up twice", sql: "insert into members values (2, 'Sara B.', 'sara@example.com');", fails: "duplicate key value violates unique constraint" },
+    { name: "A good one", sql: "insert into classes values (12, 'Spinning', 1200, '2026-08-12 18:00+02', 20);\nselect name, price_cents, places from classes;", shows: ["Spinning 1200 20"] },
+  ] },
+  grown: { setup: `create table first_month (id int primary key, member_id int not null, class_id int not null, booked_on date not null);
+insert into first_month select i, 1 + (i * 7919) % 50, 10 + i % 5, '2026-01-01'::date + i % 30 from generate_series(1, 200) i;
+create table five_years (id int primary key, member_id int not null, class_id int not null, booked_on date not null);
+insert into five_years select i, 1 + (i * 7919) % 5000, 10 + i % 40, '2026-01-01'::date + i / 110 from generate_series(1, 200000) i;
+vacuum analyze first_month; vacuum analyze five_years;`, examples: [
+    { name: "The first month", sql: `${X}select * from first_month where member_id = 42;`, pages: [2], shows: ["Seq Scan"] },
+    { name: "Five years later", sql: `${X}select * from five_years where member_id = 42;`, pages: [1082], shows: ["Seq Scan"] },
+    { name: "With an index", sql: `create index on five_years (member_id);\n\n${X}select * from five_years where member_id = 42;`, pages: [42], shows: ["five_years_member_id_idx"] },
+    { name: "What the index weighs", sql: "create index on five_years (member_id);\nselect relname as name, relpages as pages from pg_class where relname in ('five_years', 'five_years_member_id_idx') order by relpages desc;", shows: ["five_years 1082", "five_years_member_id_idx 175"] },
   ] },
 };
