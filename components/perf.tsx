@@ -5,7 +5,7 @@ import { burst, count100, fixedWindow, latencies, longestPause, percentile, pool
 
 type Run = { name: string; run: () => Promise<string> | string };
 /** Experiments that really run here. The reader goes on after running all of them. */
-function Bench({ k, column, runs, note }: { k: string; column: string; runs: Run[]; note: string }) {
+export function Bench({ k, column, runs, note }: { k: string; column: string; runs: Run[]; note: string }) {
   const { done } = useMine(k);
   const [busy, set] = useState<number>();
   const [got, add] = useState<Record<number, string>>({});
