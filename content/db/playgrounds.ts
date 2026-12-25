@@ -2,17 +2,8 @@
 export type Try = { name: string; sql: string; keep?: boolean; fails?: string; pages?: number[]; shows?: string[]; /** The last answer has no rows. */ none?: boolean };
 const X = "explain (analyze, buffers)\n";
 
-const GYM = `create table members (id int primary key, name text not null);
-create table classes (id int primary key, name text not null, starts text not null);
-create table bookings (
-  member_id int not null references members,
-  class_id int not null references classes,
-  booked_on date not null default current_date,
-  primary key (member_id, class_id)
-);
-insert into members values (1, 'Sara'), (2, 'Omar'), (3, 'Mia');
-insert into classes values (10, 'Yoga', 'Mon 18:00'), (11, 'Boxing', 'Tue 19:00');
-insert into bookings (member_id, class_id) values (1, 10), (1, 11), (2, 10);`;
+/** The practice shop has tables with these names. An example that needs its own ones removes them first. */
+const CLEAR = "drop table order_items, orders, products, customers;";
 
 export const playgrounds: Record<string, { setup?: string; examples: Try[] }> = {
   why: { examples: [
@@ -142,87 +133,99 @@ insert into nights select 12, d::date, 1 from generate_series('2026-08-10'::date
     { name: "Somebody else, from the 12th", sql: "-- Booking 2 wants the nights 12, 13 and 14\ninsert into nights\nselect 12, d::date, 2 from generate_series('2026-08-12'::date, '2026-08-14', '1 day') d;", fails: "duplicate key value violates unique constraint" },
     { name: "One day later", sql: "insert into nights\nselect 12, d::date, 2 from generate_series('2026-08-13'::date, '2026-08-14', '1 day') d;\nselect booking_id, min(night) as first_night, count(*) as nights from nights group by 1 order by 1;" },
   ] },
-  gym: { setup: GYM, examples: [
-    { name: "Who comes to Yoga?", sql: `-- This is how the table was made:
--- create table bookings (
---   member_id int not null references members,
---   class_id int not null references classes,
---   booked_on date not null default current_date,
---   primary key (member_id, class_id)
--- );
-
-select members.name
-from bookings
-join members on members.id = bookings.member_id
-where bookings.class_id = 10
-order by members.name;`, shows: ["Omar", "Sara"] },
-    { name: "Sara presses the button twice", sql: "-- The page was slow, so she pressed again.\ninsert into bookings (member_id, class_id) values (1, 10);", fails: "duplicate key value violates unique constraint" },
-    { name: "Mia books Boxing", sql: "insert into bookings (member_id, class_id) values (3, 11);\n\nselect members.name, classes.name as class\nfrom bookings\njoin members on members.id = bookings.member_id\njoin classes on classes.id = bookings.class_id\norder by 1, 2;", shows: ["Mia Boxing"] },
+  membership: { setup: `create table users (id int primary key, email text not null unique);
+create table projects (id int primary key, name text not null);
+create table project_members (
+  user_id int not null references users,
+  project_id int not null references projects,
+  role text not null check (role in ('owner', 'editor', 'viewer')),
+  primary key (user_id, project_id)
+);
+insert into users values (1, 'ana@example.com'), (2, 'ben@example.com'), (3, 'cho@example.com');
+insert into projects values (10, 'Website'), (11, 'Mobile app');
+insert into project_members values (1, 10, 'owner'), (1, 11, 'editor'), (2, 10, 'viewer');`, examples: [
+    { name: "Members of a project", sql: "select u.email, m.role\nfrom project_members m\njoin users u on u.id = m.user_id\nwhere m.project_id = 10\norder by u.email;", shows: ["ana@example.com owner", "ben@example.com viewer"] },
+    { name: "Projects of a user", sql: "select p.name, m.role\nfrom project_members m\njoin projects p on p.id = m.project_id\nwhere m.user_id = 1\norder by p.name;", shows: ["Mobile app editor", "Website owner"] },
+    { name: "Add the same member twice", sql: "insert into project_members values (2, 10, 'editor');", fails: "duplicate key value violates unique constraint" },
   ] },
-  leave: { setup: `create table members (id int primary key, name text not null);
-create table bookings (member_id int not null, class_id int not null, primary key (member_id, class_id));
-insert into members values (1, 'Sara'), (2, 'Omar'), (3, 'Mia');
-insert into bookings values (1, 10), (1, 11), (2, 10);`, examples: [
-    { name: "Delete Sara, then ask twice", sql: "delete from members where id = 1;\n\n-- How many people come to Yoga?\nselect count(*) from bookings where class_id = 10;\n\n-- And who are they?\nselect members.name\nfrom bookings\njoin members on members.id = bookings.member_id\nwhere class_id = 10;", shows: ["2", "Omar"] },
-    { name: "Give number 1 to somebody new", sql: "delete from members where id = 1;\ninsert into members values (1, 'Nour'); -- her first day, she has booked nothing\n\nselect members.name, bookings.class_id\nfrom bookings\njoin members on members.id = bookings.member_id\norder by 1, 2;", shows: ["Nour 10", "Nour 11"] },
+  orphans: { setup: `${CLEAR}
+create table customers (id int primary key, email text not null);
+create table orders (id int primary key, customer_id int not null, total int not null); -- no foreign key
+insert into customers values (1, 'ana@example.com'), (2, 'ben@example.com');
+insert into orders values (100, 1, 80), (101, 1, 40), (102, 2, 25);`, examples: [
+    { name: "Delete a customer", sql: "delete from customers where id = 1;\n\nselect sum(total) as revenue from orders;\n\nselect sum(o.total) as revenue\nfrom orders o join customers c on c.id = o.customer_id;", shows: ["145", "25"] },
+    { name: "Reuse the id", sql: "delete from customers where id = 1;\ninsert into customers values (1, 'dan@example.com'); -- a new customer\n\nselect c.email, o.id, o.total\nfrom customers c join orders o on o.customer_id = c.id\nwhere c.id = 1\norder by o.id;", shows: ["dan@example.com 100 80"] },
   ] },
-  refuse: { setup: GYM, examples: [
-    { name: "Delete Sara", sql: "delete from members where id = 1;", fails: "violates foreign key constraint" },
-    { name: "Book for nobody", sql: "insert into bookings (member_id, class_id) values (99, 10); -- there is no member 99", fails: "violates foreign key constraint" },
-    { name: "Delete Mia", sql: "delete from members where id = 3; -- she has no bookings\nselect * from members order by id;", shows: ["2 Omar"] },
+  references: { setup: `${CLEAR}
+create table customers (id int primary key, email text not null);
+create table orders (id int primary key, customer_id int not null references customers, total int not null);
+insert into customers values (1, 'ana@example.com'), (2, 'ben@example.com');
+insert into orders values (100, 1, 80);`, examples: [
+    { name: "Delete a referenced row", sql: "delete from customers where id = 1;", fails: "violates foreign key constraint" },
+    { name: "Insert an invalid reference", sql: "insert into orders values (101, 99, 40);", fails: "violates foreign key constraint" },
+    { name: "Delete an unreferenced row", sql: "delete from customers where id = 2;\nselect * from customers;", shows: ["1 ana@example.com"] },
   ] },
-  cascade: { setup: `create table classes (id int primary key, name text not null);
-create table bookings (id int primary key, class_id int not null references classes on delete cascade, member_id int not null);
-create table payments (id int primary key, booking_id int not null references bookings on delete cascade, cents int not null);
-insert into classes values (10, 'Yoga'), (11, 'Boxing');
-insert into bookings select i, case when i <= 340 then 10 else 11 end, i from generate_series(1, 500) i;
+  cascade: { setup: `${CLEAR}
+create table customers (id int primary key, email text not null);
+create table orders (id int primary key, customer_id int not null references customers on delete cascade);
+create table payments (id int primary key, order_id int not null references orders on delete cascade, cents int not null);
+insert into customers values (1, 'big@example.com'), (2, 'small@example.com');
+insert into orders select i, case when i <= 340 then 1 else 2 end from generate_series(1, 500) i;
 insert into payments select i, i, 1000 from generate_series(1, 500) i;`, examples: [
-    { name: "Delete one class", sql: "select (select count(*) from bookings) as bookings, (select count(*) from payments) as payments;\n\ndelete from classes where id = 10; -- it says: 1 row\n\nselect (select count(*) from bookings) as bookings, (select count(*) from payments) as payments;", shows: ["500 500", "160 160"] },
+    { name: "Delete one customer", sql: "select (select count(*) from orders) as orders, (select count(*) from payments) as payments;\n\ndelete from customers where id = 1;\n\nselect (select count(*) from orders) as orders, (select count(*) from payments) as payments;", shows: ["500 500", "160 160"] },
   ] },
-  bill: { setup: `create table classes (id int primary key, name text not null, price_cents int not null);
-create table bookings (id int primary key, member text not null, class_id int not null references classes, booked_on date not null, price_cents int not null);
-insert into classes values (10, 'Yoga', 1000);
-insert into bookings values (1, 'Sara', 10, '2026-03-02', 1000), (2, 'Sara', 10, '2026-03-09', 1000);`, examples: [
-    { name: "The price goes up", sql: "update classes set price_cents = 1200 where name = 'Yoga'; -- in April\n\nselect sum(c.price_cents) as march_from_the_class,\n       sum(b.price_cents) as march_from_the_booking\nfrom bookings b\njoin classes c on c.id = b.class_id\nwhere b.member = 'Sara';", shows: ["2400 2000"] },
+  soft: { examples: [
+    { name: "Unique constraint", sql: "create table accounts (id int primary key, email text not null unique, deleted_at timestamptz);\ninsert into accounts values (1, 'ana@example.com', now()); -- deleted\n\n-- The same person signs up again\ninsert into accounts values (2, 'ana@example.com', null);", fails: "duplicate key value violates unique constraint" },
+    { name: "Partial unique index", sql: "create table accounts (id int primary key, email text not null, deleted_at timestamptz);\ncreate unique index on accounts (email) where deleted_at is null;\ninsert into accounts values (1, 'ana@example.com', now()); -- deleted\n\ninsert into accounts values (2, 'ana@example.com', null);\nselect id, email, deleted_at is null as active from accounts order by id;", shows: ["2 ana@example.com true"] },
   ] },
-  fan: { setup: `create table members (id int primary key, name text not null);
-create table bookings (id int primary key, member_id int not null references members, class text not null);
-create table payments (id int primary key, member_id int not null references members, euros int not null);
-insert into members values (1, 'Sara'), (2, 'Omar');
-insert into bookings values (1, 1, 'Yoga'), (2, 1, 'Boxing'), (3, 2, 'Yoga');
-insert into payments values (1, 1, 20), (2, 1, 15), (3, 2, 20);`, examples: [
-    { name: "The report", sql: "select m.name, count(b.id) as bookings, sum(p.euros) as paid\nfrom members m\njoin bookings b on b.member_id = m.id\njoin payments p on p.member_id = m.id\ngroup by m.name\norder by m.name;", shows: ["Omar 1 20", "Sara 4 70"] },
-    { name: "Look at the rows first", sql: "select m.name, b.class, p.euros\nfrom members m\njoin bookings b on b.member_id = m.id\njoin payments p on p.member_id = m.id\norder by m.name, b.class, p.euros;", shows: ["Sara Boxing 15", "Sara Yoga 20"] },
-    { name: "Count each thing alone", sql: "select m.name,\n  (select count(*) from bookings b where b.member_id = m.id) as bookings,\n  (select sum(euros) from payments p where p.member_id = m.id) as paid\nfrom members m\norder by m.name;", shows: ["Sara 2 35"] },
+  snapshot: { setup: `${CLEAR}
+create table products (id int primary key, name text not null, price_cents int not null);
+create table order_items (order_id int, product_id int references products, quantity int not null, unit_price_cents int not null, primary key (order_id, product_id));
+insert into products values (1, 'Keyboard', 8000);
+insert into order_items values (100, 1, 2, 8000);`, examples: [
+    { name: "Change the product price", sql: "update products set price_cents = 9500 where id = 1;\n\nselect sum(i.quantity * p.price_cents) as total_from_product,\n       sum(i.quantity * i.unit_price_cents) as total_from_order\nfrom order_items i\njoin products p on p.id = i.product_id\nwhere i.order_id = 100;", shows: ["19000 16000"] },
   ] },
-  things: { setup: `create table things (thing_id int not null, key text not null, value text);
-insert into things values (1,'type','member'),(1,'name','Sara'),(1,'age','31'),(2,'type','member'),(2,'name','Omar'),(2,'age','9'),(3,'type','member'),(3,'name','Mia'),(3,'Age','27'),(4,'type','class'),(4,'name','Yoga'),(4,'price','10');`, examples: [
-    { name: "Members over 18", sql: "-- One easy question. Sara is 31, Omar is 9, Mia is 27.\nselect n.value as name\nfrom things t\njoin things n on n.thing_id = t.thing_id and n.key = 'name'\njoin things a on a.thing_id = t.thing_id and a.key = 'age'\nwhere t.key = 'type' and t.value = 'member'\n  and a.value > '18'\norder by 1;", shows: ["Omar", "Sara"] },
-    { name: "Everything about Mia", sql: "select key, value from things where thing_id = 3;", shows: ["Age 27"] },
+  fan: { setup: `${CLEAR}
+create table orders (id int primary key);
+create table order_items (id int primary key, order_id int not null references orders, product text not null);
+create table payments (id int primary key, order_id int not null references orders, amount int not null);
+insert into orders values (1), (2), (3);
+insert into order_items values (1, 1, 'Keyboard'), (2, 1, 'Mouse'), (3, 2, 'Keyboard'), (4, 3, 'Cable'), (5, 3, 'Mouse');
+insert into payments values (1, 1, 20), (2, 1, 15), (3, 2, 20), (4, 3, 10), (5, 3, 10);`, examples: [
+    { name: "The report", sql: "select o.id, count(i.id) as items, sum(p.amount) as paid\nfrom orders o\njoin order_items i on i.order_id = o.id\njoin payments p on p.order_id = o.id\ngroup by o.id\norder by o.id;", shows: ["1 4 70", "2 1 20", "3 4 40"] },
+    { name: "The rows before group by", sql: "select o.id, i.product, p.amount\nfrom orders o\njoin order_items i on i.order_id = o.id\njoin payments p on p.order_id = o.id\nwhere o.id = 1\norder by i.product, p.amount;", shows: ["1 Keyboard 15", "1 Mouse 20"] },
+    { name: "sum(distinct)", sql: "select o.id, count(distinct i.id) as items, sum(distinct p.amount) as paid\nfrom orders o\njoin order_items i on i.order_id = o.id\njoin payments p on p.order_id = o.id\ngroup by o.id\norder by o.id;", shows: ["1 2 35", "3 2 10"] },
+    { name: "Aggregate before joining", sql: "with items as (\n  select order_id, count(*) as items from order_items group by order_id\n), paid as (\n  select order_id, sum(amount) as paid from payments group by order_id\n)\nselect o.id, items.items, paid.paid\nfrom orders o\njoin items on items.order_id = o.id\njoin paid on paid.order_id = o.id\norder by o.id;", shows: ["1 2 35", "2 1 20", "3 2 20"] },
   ] },
-  strict: { setup: `create table classes (
+  eav: { setup: `create table attributes (product_id int not null, key text not null, value text);
+insert into attributes values (1,'name','Keyboard'),(1,'price','31'),(2,'name','Cable'),(2,'price','9'),(3,'name','Mouse'),(3,'Price','27');`, examples: [
+    { name: "Products over 18 euros", sql: "-- Keyboard 31, Cable 9, Mouse 27\nselect n.value as name\nfrom attributes n\njoin attributes p on p.product_id = n.product_id and p.key = 'price'\nwhere n.key = 'name' and p.value > '18'\norder by 1;", shows: ["Cable", "Keyboard"] },
+    { name: "All rows of product 3", sql: "select key, value from attributes where product_id = 3;", shows: ["Price 27"] },
+  ] },
+  strict: { setup: `${CLEAR}
+create table products (
   id int primary key,
   name text not null check (name <> ''),
   price_cents int not null check (price_cents >= 0),
-  starts_at timestamptz not null,
-  places int not null check (places > 0)
+  available_from timestamptz not null,
+  stock int not null check (stock >= 0)
 );
-create table members (id int primary key, name text not null check (name <> ''), email text not null unique);
-insert into members values (1, 'Sara', 'sara@example.com');`, examples: [
-    { name: "Twelve euros, in words", sql: "insert into classes values (12, 'Spinning', 'twelve', '2026-08-12 18:00+02', 20);", fails: "invalid input syntax" },
-    { name: "Minus three places", sql: "insert into classes values (12, 'Spinning', 1200, '2026-08-12 18:00+02', -3);", fails: "violates check constraint" },
-    { name: "Sara signs up twice", sql: "insert into members values (2, 'Sara B.', 'sara@example.com');", fails: "duplicate key value violates unique constraint" },
-    { name: "A good one", sql: "insert into classes values (12, 'Spinning', 1200, '2026-08-12 18:00+02', 20);\nselect name, price_cents, places from classes;", shows: ["Spinning 1200 20"] },
+create table users (id int primary key, email text not null unique);
+insert into users values (1, 'ana@example.com');`, examples: [
+    { name: "Wrong type", sql: "insert into products values (1, 'Keyboard', 'eighty', '2026-08-12 09:00Z', 20);", fails: "invalid input syntax" },
+    { name: "Negative stock", sql: "insert into products values (1, 'Keyboard', 8000, '2026-08-12 09:00Z', -3);", fails: "violates check constraint" },
+    { name: "Duplicate email", sql: "insert into users values (2, 'ana@example.com');", fails: "duplicate key value violates unique constraint" },
+    { name: "Valid row", sql: "insert into products values (1, 'Keyboard', 8000, '2026-08-12 09:00Z', 20);\nselect name, price_cents, stock from products;", shows: ["Keyboard 8000 20"] },
   ] },
-  grown: { setup: `create table first_month (id int primary key, member_id int not null, class_id int not null, booked_on date not null);
-insert into first_month select i, 1 + (i * 7919) % 50, 10 + i % 5, '2026-01-01'::date + i % 30 from generate_series(1, 200) i;
-create table five_years (id int primary key, member_id int not null, class_id int not null, booked_on date not null);
-insert into five_years select i, 1 + (i * 7919) % 5000, 10 + i % 40, '2026-01-01'::date + i / 110 from generate_series(1, 200000) i;
-vacuum analyze first_month; vacuum analyze five_years;`, examples: [
-    { name: "The first month", sql: `${X}select * from first_month where member_id = 42;`, pages: [2], shows: ["Seq Scan"] },
-    { name: "Five years later", sql: `${X}select * from five_years where member_id = 42;`, pages: [1082], shows: ["Seq Scan"] },
-    { name: "With an index", sql: `create index on five_years (member_id);\n\n${X}select * from five_years where member_id = 42;`, pages: [42], shows: ["five_years_member_id_idx"] },
-    { name: "What the index weighs", sql: "create index on five_years (member_id);\nselect relname as name, relpages as pages from pg_class where relname in ('five_years', 'five_years_member_id_idx') order by relpages desc;", shows: ["five_years 1082", "five_years_member_id_idx 175"] },
+  grown: { setup: `create table orders_200 (id int primary key, customer_id int not null, product_id int not null, created_on date not null);
+insert into orders_200 select i, 1 + (i * 7919) % 50, 10 + i % 5, '2026-01-01'::date + i % 30 from generate_series(1, 200) i;
+create table orders_200k (id int primary key, customer_id int not null, product_id int not null, created_on date not null);
+insert into orders_200k select i, 1 + (i * 7919) % 5000, 10 + i % 40, '2026-01-01'::date + i / 110 from generate_series(1, 200000) i;
+vacuum analyze orders_200; vacuum analyze orders_200k;`, examples: [
+    { name: "200 rows", sql: `${X}select * from orders_200 where customer_id = 42;`, pages: [2], shows: ["Seq Scan"] },
+    { name: "200,000 rows", sql: `${X}select * from orders_200k where customer_id = 42;`, pages: [1082], shows: ["Seq Scan"] },
+    { name: "With an index", sql: `create index on orders_200k (customer_id);\n\n${X}select * from orders_200k where customer_id = 42;`, pages: [42], shows: ["orders_200k_customer_id_idx"] },
+    { name: "Size of the index", sql: "create index on orders_200k (customer_id);\nselect relname as name, relpages as pages from pg_class where relname in ('orders_200k', 'orders_200k_customer_id_idx') order by relpages desc;", shows: ["orders_200k 1082", "orders_200k_customer_id_idx 175"] },
   ] },
   idem: { setup: `create table idempotency_keys (
   user_id int not null, key text not null,

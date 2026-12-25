@@ -246,7 +246,7 @@ const trackSections = {
   },
 };
 
-/** Every story, on a computer and on a phone: each choice is pressed, and the reader can go on only after that. */
+/** Every part in steps, on a computer and on a phone: each choice is pressed, and the reader can go on only after that. */
 const stories = ["db-gym", "db-leave", "db-twice", "db-totals", "db-strict", "db-years", "db-review", "db-vet"];
 const backend = ["be-wire", "be-address", "be-trust", "be-login", "be-mine", "be-twice", "be-wait", "be-down"];
 async function story(id, i) {
@@ -257,7 +257,7 @@ async function story(id, i) {
   const count = await p.locator(".steps i").count();
   for (let n = 0; n < count; n++) {
     const next = p.locator("[data-next]");
-    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-fill], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed]").count();
+    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed]").count();
     if (n < count - 1 && waits && await next.isEnabled()) errors.push(`${id}, screen ${n + 1}: goes on without a try`);
     const wide = async (what) => { if (await tooWide(p) > 0) errors.push(`${id}, screen ${n + 1}: too wide after ${what}`); };
     await wide("opening");
@@ -266,7 +266,6 @@ async function story(id, i) {
     for (const x of await p.$$(".screen [data-both] .yesno")) for (const b of (await x.$$("button")).reverse()) await b.click();
     for (const x of await p.$$(".screen [data-hunt] button")) await x.click();
     for (let k = 0; k < 40 && await p.locator(".screen [data-halve] button").count(); k++) await p.locator(".screen [data-halve] button").nth(k % 2).click();
-    if (await p.locator(".screen [data-fill]").count()) for (const [who, what] of [["Mia", "Yoga"], ["Sara", "Yoga"], ["Sara", "Boxing"], ["Omar", "Yoga"]]) { await p.click(`[data-fill] button:has-text("${who} is number")`); await p.click(`[data-fill] button:has-text("${what} is number")`); }
     for (const x of await p.$$(".screen [data-tour] button")) await x.click();
     for (const x of await p.$$(".screen [data-send]")) {
       const names = await x.$$(".row:first-child > button:not(.go)");

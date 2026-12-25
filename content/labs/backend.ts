@@ -1,15 +1,15 @@
 import type { Lab } from "./index.ts";
 import { fn, ok, same } from "../../lib/runner/run-tests.ts";
 
-const parse = async (m: any, body: unknown) => (await fn(m, "readBooking")(body)) as { ok: boolean; booking?: unknown; status?: number };
+const parse = async (m: any, body: unknown) => (await fn(m, "parseOrder")(body)) as { ok: boolean; order?: unknown; status?: number };
 const refused = async (m: any, body: unknown, why: string) => { const r = await parse(m, body); ok(r?.ok === false && r.status === 400, `${why} Your function returned ${JSON.stringify(r)}. Expected { ok: false, status: 400 }.`); };
 
-/** The bookings of the gym, for the exercise about who may cancel. */
-const gym = () => {
-  const rows = new Map([[7, { id: 7, member: 1, starts: "2026-08-10T18:00:00Z" }], [8, { id: 8, member: 2, starts: "2026-08-10T18:00:00Z" }]]);
-  return { rows, db: { find: async (id: number) => rows.get(id), remove: async (id: number) => { rows.delete(id); } } };
+/** Two orders, for the exercise about who may cancel. */
+const shop = () => {
+  const rows = new Map([[7, { id: 7, user_id: 1, status: "open" }], [8, { id: 8, user_id: 2, status: "open" }]]);
+  return { status: (id: number) => rows.get(id)!.status, db: { find: async (id: number) => rows.get(id), cancel: async (id: number) => { rows.get(id)!.status = "cancelled"; } } };
 };
-const sara = { id: 1, role: "member" }, omar = { id: 2, role: "member" }, lina = { id: 99, role: "owner" };
+const user1 = { id: 1, role: "customer" }, user2 = { id: 2, role: "customer" }, support = { id: 99, role: "support" };
 
 const till = () => {
   const saved = new Map<string, unknown>(), paid: number[] = [];
@@ -17,82 +17,90 @@ const till = () => {
 };
 
 /** Fails with the given statuses, one for each call, then answers. */
-const service = (...fails: number[]) => { const s = { calls: 0, waits: [] as number[], call: async () => { const f = fails[s.calls++]; if (f) throw Object.assign(new Error(`status ${f}`), { status: f }); return "paid"; }, wait: async (ms: number) => { s.waits.push(ms); } }; return s; };
+const service = (...fails: number[]) => { const s = { calls: 0, waits: [] as number[], call: async () => { const f = fails[s.calls++]; if (f) throw Object.assign(new Error(`status ${f}`), { status: f }); return "ok"; }, wait: async (ms: number) => { s.waits.push(ms); } }; return s; };
 
 export const backend: Record<string, Lab> = {
   "be-parse": {
-    title: "read a booking from a stranger",
+    title: "validate POST /orders",
     start: `import { z } from "zod";
 
-// What the page sends:  { "class_id": 10, "note": "I have a bad knee" }
-//   class_id  a whole number above 0
-//   note      optional, at most 200 letters
+// Allowed fields:
+//   product_id    integer above 0
+//   quantity      integer from 1 to 10
+//   gift_message  optional, at most 200 characters
 //
-// Return { ok: true, booking } with ONLY these fields,
-// or     { ok: false, status: 400 } when something is wrong.
-// Price, member and role never come from the body. The server knows them.
-export function readBooking(body: unknown) {
-  return { ok: true, booking: body };
+// Return { ok: true, order } with ONLY these fields,
+// or     { ok: false, status: 400 }.
+// unit_price, user_id and role never come from the body.
+export function parseOrder(body: unknown) {
+  return { ok: true, order: body };
 }
 
-console.log(readBooking({ class_id: 10, price: 0 })); // the price should be gone
+console.log(parseOrder({ product_id: 10, quantity: 1, unit_price: 1 })); // unit_price should be gone
 `,
-    hints: ["Describe the body with z.object({ ... }), and use safeParse(body).", "z.int().positive() for the number, z.string().max(200).optional() for the note.", "z.object drops every field you didn't mention. So return r.data and never body."],
+    hints: ["Describe the body with z.object({ ... }) and call safeParse(body).", "z.int().positive(), z.int().min(1).max(10), z.string().max(200).optional().", "z.object drops unknown fields. Return r.data and never the original body."],
     solution: `import { z } from "zod";
 
-const Booking = z.object({ class_id: z.int().positive(), note: z.string().max(200).optional() });
+const Order = z.object({
+  product_id: z.int().positive(),
+  quantity: z.int().min(1).max(10),
+  gift_message: z.string().max(200).optional(),
+});
 
-export function readBooking(body: unknown) {
-  const r = Booking.safeParse(body);
-  return r.success ? { ok: true, booking: r.data } : { ok: false, status: 400 };
+export function parseOrder(body: unknown) {
+  const r = Order.safeParse(body);
+  return r.success ? { ok: true, order: r.data } : { ok: false, status: 400 };
 }`,
     tests: [
-      { name: "a normal booking gets through", run: async (m) => same(await parse(m, { class_id: 10, note: "bad knee" }), { ok: true, booking: { class_id: 10, note: "bad knee" } }) },
-      { name: "the note can be left out", run: async (m) => same(await parse(m, { class_id: 10 }), { ok: true, booking: { class_id: 10 } }) },
-      { name: "a price from the body is ignored", run: async (m) => same(await parse(m, { class_id: 10, price: 0 }), { ok: true, booking: { class_id: 10 } }) },
-      { name: "so is somebody who makes himself the owner", run: async (m) => same(await parse(m, { class_id: 10, role: "owner", member: 99 }), { ok: true, booking: { class_id: 10 } }) },
-      { name: "\"10\" as text, -1 and 1.5 are refused", run: async (m) => { await refused(m, { class_id: "10" }, "class_id was text."); await refused(m, { class_id: -1 }, "class_id was -1."); await refused(m, { class_id: 1.5 }, "class_id was 1.5."); } },
-      { name: "a whole novel in the note is refused", run: (m) => refused(m, { class_id: 10, note: "a".repeat(201) }, "The note had 201 letters.") },
-      { name: "nothing at all is refused, without a crash", run: async (m) => { await refused(m, undefined, "There was no body."); await refused(m, "hello", "The body was only a word."); } },
+      { name: "accepts a valid order", run: async (m) => same(await parse(m, { product_id: 10, quantity: 2, gift_message: "Hi" }), { ok: true, order: { product_id: 10, quantity: 2, gift_message: "Hi" } }) },
+      { name: "gift_message is optional", run: async (m) => same(await parse(m, { product_id: 10, quantity: 1 }), { ok: true, order: { product_id: 10, quantity: 1 } }) },
+      { name: "drops unit_price", run: async (m) => same(await parse(m, { product_id: 10, quantity: 1, unit_price: 1 }), { ok: true, order: { product_id: 10, quantity: 1 } }) },
+      { name: "drops role and user_id (mass assignment)", run: async (m) => same(await parse(m, { product_id: 10, quantity: 1, role: "admin", user_id: 2 }), { ok: true, order: { product_id: 10, quantity: 1 } }) },
+      { name: "rejects a string, a negative and a fractional product_id", run: async (m) => { await refused(m, { product_id: "10", quantity: 1 }, "product_id was a string."); await refused(m, { product_id: -1, quantity: 1 }, "product_id was -1."); await refused(m, { product_id: 1.5, quantity: 1 }, "product_id was 1.5."); } },
+      { name: "rejects quantity 0, -5 and 11", run: async (m) => { for (const quantity of [0, -5, 11]) await refused(m, { product_id: 10, quantity }, `quantity was ${quantity}.`); } },
+      { name: "rejects a gift_message with 201 characters", run: (m) => refused(m, { product_id: 10, quantity: 1, gift_message: "a".repeat(201) }, "The message was too long.") },
+      { name: "rejects a missing body without throwing", run: async (m) => { await refused(m, undefined, "There was no body."); await refused(m, "hello", "The body was a string."); } },
     ],
   },
   "be-owner": {
-    title: "who may cancel this?",
-    start: `type User = { id: number; role: "member" | "owner" };
-type Booking = { id: number; member: number; starts: string };
-type Db = { find(id: number): Promise<Booking | undefined>; remove(id: number): Promise<void> };
+    title: "authorize a cancellation",
+    start: `type User = { id: number; role: "customer" | "support" };
+type Order = { id: number; user_id: number; status: string };
+type Db = { find(id: number): Promise<Order | undefined>; cancel(id: number): Promise<void> };
 
-// Members cancel their own bookings. Lina has the role "owner" and can cancel any.
-// Return the status: 204 cancelled, 401 nobody is logged in,
-// 404 there is no such booking, or it is none of your business.
-export async function cancelBooking(user: User | null, id: number, db: Db): Promise<number> {
-  await db.remove(id);
+// Customers can cancel their own orders. Support can cancel every order.
+// Return the status code:
+//   204 cancelled
+//   401 not authenticated
+//   404 the order doesn't exist, or belongs to somebody else
+export async function cancelOrder(user: User | null, id: number, db: Db): Promise<number> {
+  await db.cancel(id);
   return 204;
 }
 
-const db: Db = { find: async () => ({ id: 8, member: 2, starts: "2026-08-10" }), remove: async (id) => console.log("removed", id) };
-cancelBooking({ id: 1, role: "member" }, 8, db).then((s) => console.log(s)); // should be 404
+const db: Db = { find: async () => ({ id: 8, user_id: 2, status: "open" }), cancel: async (id) => console.log("cancelled", id) };
+cancelOrder({ id: 1, role: "customer" }, 8, db).then((s) => console.log(s)); // should be 404
 `,
-    hints: ["First ask who it is: no user means 401.", "Get the booking with db.find. If there is none, return 404.", "Compare booking.member with user.id, unless user.role is \"owner\". Remove only after all checks."],
-    solution: `type User = { id: number; role: "member" | "owner" };
-type Booking = { id: number; member: number; starts: string };
-type Db = { find(id: number): Promise<Booking | undefined>; remove(id: number): Promise<void> };
+    hints: ["Authentication first: no user means 401.", "Load the order with db.find. If there is none, return 404.", "Compare order.user_id with user.id, unless the role is support. Cancel only after all checks."],
+    solution: `type User = { id: number; role: "customer" | "support" };
+type Order = { id: number; user_id: number; status: string };
+type Db = { find(id: number): Promise<Order | undefined>; cancel(id: number): Promise<void> };
 
-export async function cancelBooking(user: User | null, id: number, db: Db): Promise<number> {
+export async function cancelOrder(user: User | null, id: number, db: Db): Promise<number> {
   if (!user) return 401;
-  const booking = await db.find(id);
-  if (!booking) return 404;
-  if (booking.member !== user.id && user.role !== "owner") return 404;
-  await db.remove(id);
+  const order = await db.find(id);
+  if (!order) return 404;
+  if (order.user_id !== user.id && user.role !== "support") return 404;
+  await db.cancel(id);
   return 204;
 }`,
     tests: [
-      { name: "Sara cancels her own booking", run: async (m) => { const g = gym(); same([await fn(m, "cancelBooking")(sara, 7, g.db), g.rows.has(7)], [204, false], "Status, and is it still there"); } },
-      { name: "Sara can't cancel Omar's, and it's still there", run: async (m) => { const g = gym(); same([await fn(m, "cancelBooking")(sara, 8, g.db), g.rows.has(8)], [404, true], "Status, and is it still there"); } },
-      { name: "Omar can cancel his", run: async (m) => { const g = gym(); same([await fn(m, "cancelBooking")(omar, 8, g.db), g.rows.has(8)], [204, false], "Status, and is it still there"); } },
-      { name: "Lina can cancel any booking", run: async (m) => { const g = gym(); same([await fn(m, "cancelBooking")(lina, 8, g.db), g.rows.has(8)], [204, false], "Status, and is it still there"); } },
-      { name: "without a login: 401, and nothing happens", run: async (m) => { const g = gym(); same([await fn(m, "cancelBooking")(null, 7, g.db), g.rows.size], [401, 2], "Status, and number of bookings"); } },
-      { name: "a booking that doesn't exist looks the same as somebody else's", run: async (m) => { const g = gym(); same([await fn(m, "cancelBooking")(sara, 500, g.db), await fn(m, "cancelBooking")(sara, 8, g.db)], [404, 404], "Both statuses"); } },
+      { name: "a customer cancels their own order", run: async (m) => { const s = shop(); same([await fn(m, "cancelOrder")(user1, 7, s.db), s.status(7)], [204, "cancelled"], "Status code and order status"); } },
+      { name: "a customer can't cancel another customer's order, and it stays open", run: async (m) => { const s = shop(); same([await fn(m, "cancelOrder")(user1, 8, s.db), s.status(8)], [404, "open"], "Status code and order status"); } },
+      { name: "the owner of that order can", run: async (m) => { const s = shop(); same([await fn(m, "cancelOrder")(user2, 8, s.db), s.status(8)], [204, "cancelled"], "Status code and order status"); } },
+      { name: "support can cancel every order", run: async (m) => { const s = shop(); same([await fn(m, "cancelOrder")(support, 8, s.db), s.status(8)], [204, "cancelled"], "Status code and order status"); } },
+      { name: "without a session: 401, and nothing changes", run: async (m) => { const s = shop(); same([await fn(m, "cancelOrder")(null, 7, s.db), s.status(7)], [401, "open"], "Status code and order status"); } },
+      { name: "an unknown order looks the same as a foreign one", run: async (m) => { const s = shop(); same([await fn(m, "cancelOrder")(user1, 500, s.db), await fn(m, "cancelOrder")(user1, 8, s.db)], [404, 404], "Both status codes"); } },
     ],
   },
   "be-key": {
@@ -140,12 +148,12 @@ export async function pay(key: string, cents: number, store: Store, charge: (cen
     ],
   },
   "be-again": {
-    title: "try again, politely",
-    start: `// Calls the payment service. When it fails, wait a little and try again, at most 4 calls in total.
-// Wait up to 100 ms before the second call, up to 200 before the third, up to 400 before the fourth.
-// "Up to" means: that number times random(). So not everybody comes back in the same moment.
-// Try again only for 429 and for 500 or higher. Everything else goes to the caller at once.
-export async function politely<T>(
+    title: "retry with backoff and jitter",
+    start: `// Calls a service. After a transient error, wait and call again, at most 4 calls in total.
+// Delays: 100, 200 and 400 ms, each multiplied by random() (jitter).
+// Transient errors: status 429, and 500 or higher.
+// Every other error goes to the caller at once. After the 4th failure, throw the last error.
+export async function withRetry<T>(
   call: () => Promise<T>,
   wait: (ms: number) => Promise<void>,
   random: () => number = Math.random,
@@ -154,11 +162,11 @@ export async function politely<T>(
 }
 
 let n = 0;
-politely(async () => { if (++n < 3) throw Object.assign(new Error("busy"), { status: 503 }); return "paid"; }, async (ms) => console.log("waits", Math.round(ms), "ms"))
-  .then((r) => console.log(r, "after", n, "calls"), (e) => console.log("gave up:", e.message));
+withRetry(async () => { if (++n < 3) throw Object.assign(new Error("unavailable"), { status: 503 }); return "ok"; }, async (ms) => console.log("waits", Math.round(ms), "ms"))
+  .then((r) => console.log(r, "after", n, "calls"), (e) => console.log("failed:", e.message));
 `,
-    hints: ["A loop for the calls: for (let i = 0; ; i++), with try { return await call(); } catch inside.", "In the catch, read the status: const s = (e as { status?: number }).status ?? 0. If it's not 429 and below 500, or i is 3, throw e.", "The wait is 100 * 2 ** i * random()."],
-    solution: `export async function politely<T>(
+    hints: ["A loop over the attempts: for (let i = 0; ; i++), with try { return await call(); } catch inside.", "Read the status in the catch: const s = (e as { status?: number }).status ?? 0. Throw e if it isn't transient, or if i is 3.", "The delay is 100 * 2 ** i * random()."],
+    solution: `export async function withRetry<T>(
   call: () => Promise<T>,
   wait: (ms: number) => Promise<void>,
   random: () => number = Math.random,
@@ -174,12 +182,12 @@ politely(async () => { if (++n < 3) throw Object.assign(new Error("busy"), { sta
   }
 }`,
     tests: [
-      { name: "when it works, there is one call and no waiting", run: async (m) => { const s = service(); same([await fn(m, "politely")(s.call, s.wait, () => 1), s.calls, s.waits], ["paid", 1, []], "Answer, calls and waits"); } },
-      { name: "it waits longer each time", run: async (m) => { const s = service(503, 503, 503); same([await fn(m, "politely")(s.call, s.wait, () => 1), s.waits], ["paid", [100, 200, 400]], "Answer and waits"); } },
-      { name: "the wait is mixed with random()", run: async (m) => { const s = service(503, 503); await fn(m, "politely")(s.call, s.wait, () => 0.5); same(s.waits, [50, 100], "Waits"); } },
-      { name: "a refused card (402) isn't tried again", run: async (m) => { const s = service(402, 402); const e = await fn(m, "politely")(s.call, s.wait, () => 1).catch((x: { status: number }) => x.status); same([e, s.calls], [402, 1], "Error and calls"); } },
-      { name: "\"too many requests\" (429) is", run: async (m) => { const s = service(429); same([await fn(m, "politely")(s.call, s.wait, () => 1), s.calls], ["paid", 2], "Answer and calls"); } },
-      { name: "it gives up after 4 calls, with the real error", run: async (m) => { const s = service(503, 503, 503, 503, 503); const e = await fn(m, "politely")(s.call, s.wait, () => 1).catch((x: { status: number }) => x.status); same([e, s.calls], [503, 4], "Error and calls"); } },
+      { name: "success: one call, no delay", run: async (m) => { const s = service(); same([await fn(m, "withRetry")(s.call, s.wait, () => 1), s.calls, s.waits], ["ok", 1, []], "Result, calls and delays"); } },
+      { name: "the delay doubles", run: async (m) => { const s = service(503, 503, 503); same([await fn(m, "withRetry")(s.call, s.wait, () => 1), s.waits], ["ok", [100, 200, 400]], "Result and delays"); } },
+      { name: "the delay is multiplied by random()", run: async (m) => { const s = service(503, 503); await fn(m, "withRetry")(s.call, s.wait, () => 0.5); same(s.waits, [50, 100], "Delays"); } },
+      { name: "400 isn't retried", run: async (m) => { const s = service(400, 400); const e = await fn(m, "withRetry")(s.call, s.wait, () => 1).catch((x: { status: number }) => x.status); same([e, s.calls], [400, 1], "Error and calls"); } },
+      { name: "429 is retried", run: async (m) => { const s = service(429); same([await fn(m, "withRetry")(s.call, s.wait, () => 1), s.calls], ["ok", 2], "Result and calls"); } },
+      { name: "gives up after 4 calls with the last error", run: async (m) => { const s = service(503, 503, 503, 503, 503); const e = await fn(m, "withRetry")(s.call, s.wait, () => 1).catch((x: { status: number }) => x.status); same([e, s.calls], [503, 4], "Error and calls"); } },
     ],
   },
 };

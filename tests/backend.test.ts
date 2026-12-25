@@ -1,55 +1,46 @@
 import { expect, test } from "vitest";
 import { payments } from "../content/backend/payments.ts";
-import { gym, type Req } from "../content/backend/server.ts";
+import { api, type Req } from "../content/backend/server.ts";
 
-/** What the stories in content/backend/request.tsx say about the server in the page. */
-const post = (body: string, more: Partial<Req> = {}): Req => ({ method: "POST", path: "/bookings", as: "Sara", body, ...more });
+/** What the parts in content/backend/request.tsx say about the API in the page. */
+const post = (body: string, more: Partial<Req> = {}): Req => ({ method: "POST", path: "/orders", as: 1, body, ...more });
 
-test("the first letters: created, full, not logged in, nonsense", () => {
-  const g = gym();
-  expect(g.send(post("{\"class_id\": 10}")).status).toBe(201);
-  expect(g.send(post("{\"class_id\": 11}")).status).toBe(409);
-  expect(g.send(post("{\"class_id\": 10}", { as: undefined })).status).toBe(401);
-  expect(g.send(post("{\"class_id\": 99}")).status).toBe(404);
-  for (const bad of ["{\"class_id\": 10", "null", "[]", "{\"class_id\": \"ten\"}", "7"]) expect(g.send(post(bad)).status, bad).toBe(400);
-  expect(g.bookings()).toHaveLength(3);
+test("status codes: created, out of stock, not authenticated, unknown product, bad input", () => {
+  const s = api();
+  expect(s.send(post("{\"product_id\": 10}")).status).toBe(201);
+  expect(s.send(post("{\"product_id\": 11}")).status).toBe(409);
+  expect(s.send(post("{\"product_id\": 10}", { as: undefined })).status).toBe(401);
+  expect(s.send(post("{\"product_id\": 99}")).status).toBe(404);
+  for (const bad of ["{\"product_id\": 10", "null", "[]", "{\"product_id\": \"ten\"}", "7"]) expect(s.send(post(bad)).status, bad).toBe(400);
+  expect(s.orders()).toHaveLength(3);
 });
-test("the polite lie", () => expect(gym({ lies: true }).send(post("{\"class_id\": 11}"))).toEqual({ status: 200, body: { error: "This class is full." } }));
-test("a server that believes the letter takes the price and the member from it, a good one doesn't", () => {
-  const body = "{\"class_id\": 10, \"price\": 0, \"member\": \"Sara\"}";
-  const [bad, good] = [gym({ believes: true }), gym()];
-  bad.send(post(body, { as: "Rami" }));
-  good.send(post(body, { as: "Rami" }));
-  expect(bad.bookings().at(-1)).toMatchObject({ member: "Sara", price: 0 });
-  expect(good.bookings().at(-1)).toMatchObject({ member: "Rami", price: 12 });
+test("errors with status 200", () => expect(api({ always200: true }).send(post("{\"product_id\": 11}"))).toEqual({ status: 200, body: { error: "Out of stock." } }));
+test("an API that trusts the body stores its price and user_id, a good one doesn't", () => {
+  const body = "{\"product_id\": 10, \"price\": 1, \"user_id\": 2}";
+  const [bad, good] = [api({ trusts: true }), api()];
+  bad.send(post(body));
+  good.send(post(body));
+  expect(bad.orders().at(-1)).toMatchObject({ user_id: 2, price: 1 });
+  expect(good.orders().at(-1)).toMatchObject({ user_id: 1, price: 80 });
 });
-test("the link in the mail cancels with a GET, and only where it's switched on", () => {
-  const g = gym({ links: true });
-  expect(g.send({ method: "GET", path: "/bookings/7/cancel", as: "Sara" }).status).toBe(200);
-  expect(g.bookings().map((b) => b.id)).toEqual([8]);
-  expect(gym().send({ method: "GET", path: "/bookings/7/cancel", as: "Sara" }).status).toBe(404);
+test("GET /orders/7/cancel changes state, and only where it's switched on", () => {
+  const s = api({ getCancels: true }), r: Req = { method: "GET", path: "/orders/7/cancel", as: 1 };
+  expect(s.send(r).status).toBe(200);
+  expect(s.orders().map((o) => o.id)).toEqual([8]);
+  expect(api().send(r).status).toBe(404);
 });
-test("somebody else's booking: visible with the phone number, and after the repair the same as one that doesn't exist", () => {
-  const ask = (id: number): Req => ({ method: "GET", path: `/bookings/${id}`, as: "Sara" });
-  expect(gym().send(ask(8)).body).toMatchObject({ member: "Omar", phone: "555-02" });
-  const g = gym({ owner: true });
-  expect(g.send(ask(7)).status).toBe(200);
-  expect(g.send(ask(8))).toEqual(g.send(ask(500)));
+test("another user's order: readable without the check, and after the repair the same as one that doesn't exist", () => {
+  const ask = (id: number): Req => ({ method: "GET", path: `/orders/${id}`, as: 1 });
+  expect(api().send(ask(8)).body).toMatchObject({ user_id: 2, ship_to: "17 Station Street" });
+  const s = api({ owner: true });
+  expect(s.send(ask(7)).status).toBe(200);
+  expect(s.send(ask(8))).toEqual(s.send(ask(500)));
 });
-test("pressed twice: two bookings, and one with a key", () => {
-  for (const [keys, want] of [[false, 4], [true, 3]] as const) {
-    const g = gym({ keys }), r = post("{\"class_id\": 10}", { key: "a91f" });
-    expect(g.send(r).status).toBe(201);
-    if (keys) expect(g.send(r)).toEqual(g.send(r)); else g.send(r);
-    expect(g.bookings()).toHaveLength(want);
-  }
+test("DELETE twice: same state, different status", () => {
+  const s = api({ owner: true }), r: Req = { method: "DELETE", path: "/orders/7", as: 1 };
+  expect([s.send(r).status, s.send(r).status]).toEqual([204, 404]);
+  expect(s.orders()).toHaveLength(1);
 });
-test("cancelling twice does no harm", () => {
-  const g = gym({ owner: true }), r: Req = { method: "DELETE", path: "/bookings/7", as: "Sara" };
-  expect([g.send(r).status, g.send(r).status]).toEqual([204, 404]);
-  expect(g.bookings()).toHaveLength(1);
-});
-
 test("the payment endpoint: a retry pays twice without keys, and once with them", () => {
   for (const [keys, want] of [[false, 2], [true, 1]] as const) { const p = payments(keys); p.post("k"); p.post("k"); expect(p.rows()).toHaveLength(want); }
 });

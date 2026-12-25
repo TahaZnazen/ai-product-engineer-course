@@ -3,9 +3,9 @@ import { request } from "./request";
 
 export const backend: Track = {
   name: "Backend", short: "Backend", page: "backend", last: "lastBackend", ids: "be-",
-  about: "What happens between a click and an answer, and what can go wrong on the way. Told as a story, with a small server that you can write to.",
+  about: "How a request is processed, and what fails in production. With an API in the page that you can attack and repair, and interview questions for each topic.",
   sections: [
-    { title: "One request, from start to end", about: "The letter, addresses, trust, logging in, rights, pressing twice, slow work, and services that fail.", meta: `${request.length} parts, 4 exercises`, parts: request },
+    { title: "The request path", about: "HTTP, API design, validation, authentication, authorization, idempotency, background jobs and resilience.", meta: `${request.length} parts, 4 exercises`, parts: request },
   ],
-  later: ["Many people at once: one slow request that stops the others, limits, caching", "Running it: secrets, going live without a break, logs, finding out what broke", "Talking to others: webhooks, uploads, live updates, streaming answers from an AI", "Design: put a whole backend together, and defend it"],
+  later: ["Performance and concurrency: the event loop, connection pools, caching, rate limiting", "Operations: configuration and secrets, zero-downtime deployments, logs, metrics and traces, testing", "Integration: webhooks, file uploads, real-time updates, streaming LLM responses", "Backend design: architecture styles and complete design cases"],
 };

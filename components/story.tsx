@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Aloud } from "@/components/blocks";
 import { clearPicks, pick, useProgress } from "@/lib/progress";
 
 /** One screen. The widgets named in `need` must be finished before the reader can go on. */
@@ -14,7 +15,7 @@ export function useMine(k: string) {
   return { value: picks[key], set: (n: number) => pick(key, n), ok: picks[`${key}.ok`] === 1, done: () => pick(`${key}.ok`, 1), clear: () => clearPicks(key) };
 }
 
-/** A story in small screens: a guess first, then what happens, and the name of the idea at the end. */
+/** A part in small steps. The reader predicts or tries something before each explanation. */
 export function Story({ id, screens }: { id: string; screens: Screen[] }) {
   const { picks } = useProgress();
   const n = Math.min(picks[`dbw.${id}.step`] ?? 0, screens.length - 1);
@@ -65,7 +66,7 @@ export function Buckets({ k, groups = [], items }: { k: string; groups?: string[
   const choose = (i: number, j: number) => { pick(`${key}.${i}`, j); if (mine.every((m, n) => n === i || m !== undefined)) done(); };
   return <div data-buckets>{items.map((it, i) => { const g = it.g ?? groups; return (
     <div className="q" key={i}><div>{it.t}</div><div className="row">{g.map((x, j) => <button key={x} aria-pressed={mine[i] === j} onClick={() => choose(i, j)}>{x}</button>)}</div>
-      <div aria-live="polite">{mine[i] !== undefined && <><b className={mine[i] === it.a ? "fine" : ""}>{mine[i] === it.a ? "Correct." : `I'd say "${g[it.a]}".`}</b> {it.why}</>}</div></div>); })}</div>;
+      <div aria-live="polite">{mine[i] !== undefined && <><b className={mine[i] === it.a ? "fine" : ""}>{mine[i] === it.a ? "Correct." : `Better: "${g[it.a]}".`}</b> {it.why}</>}</div></div>); })}</div>;
 }
 
 /** Find the trouble by pressing on it. `bad` has the reason for each cell, under "row.column". */
@@ -86,7 +87,7 @@ export function Hunt({ k, name, head, rows, bad, fine }: { k: string; name: stri
 }
 
 export type Pair = { a: string; b: string; ab: string; ba: string; want: [boolean, boolean]; why: string };
-const link = (x: boolean, y: boolean, p: Pair) => x && y ? <>Many on both sides, so the link needs <b>its own table</b>.</> : !x && !y ? <>One on each side. <b>One column</b> will do, on either side.</> : <>Only one side has many, so <b>one column</b> will do: each {x ? p.b : p.a} remembers its {x ? p.a : p.b}.</>;
+const link = (x: boolean, y: boolean, p: Pair) => x && y ? <>Many on both sides, so it needs a <b>join table</b>.</> : !x && !y ? <>One-to-one: <b>one column</b> on either side, or the same table.</> : <>One-to-many: a <b>foreign key</b> on the side of {x ? p.b : p.a}.</>;
 /** Ask in both directions. The two answers decide the design. */
 export function Both({ k, pairs }: { k: string; pairs: Pair[] }) {
   const { picks } = useProgress();
@@ -97,7 +98,7 @@ export function Both({ k, pairs }: { k: string; pairs: Pair[] }) {
   return <div data-both>{pairs.map((p, i) => { const [x, y] = got[i]!; const same = x === p.want[0] && y === p.want[1]; return (
     <div className="q" key={p.a + p.b} data-pair><h3>{p.a[0]!.toUpperCase() + p.a.slice(1)} and {p.b}</h3>
       {[p.ab, p.ba].map((q, side) => <div key={q} className="yesno"><span>{q}</span><div className="row">{[true, false].map((v) => <button key={String(v)} aria-label={`${q} ${v ? "Yes" : "No"}`} aria-pressed={got[i]![side] === v} onClick={() => answer(i, side, v)}>{v ? "Yes" : "No"}</button>)}</div></div>)}
-      <div aria-live="polite">{x !== undefined && y !== undefined && <>{link(x, y, p)} {!same && "I'd answer it differently, though. "}{p.why}</>}</div>
+      <div aria-live="polite">{x !== undefined && y !== undefined && <>{link(x, y, p)} {!same && "Usually it is different here. "}{p.why}</>}</div>
     </div>); })}</div>;
 }
 
@@ -113,6 +114,17 @@ export function Explain({ ask, children }: { ask: ReactNode; children: ReactNode
 }
 export const Keep = ({ children }: { children: ReactNode }) => <p className="keep">{children}</p>;
 
+/** The last step of a part: a question, a strong answer, and what an interviewer asks next. */
+export function Interview({ ask, answer, more, keep, children }: { ask: string; answer: ReactNode; more: [string, string][]; keep: string; children?: ReactNode }) {
+  return <>
+    <Explain ask={<><b>&quot;{ask}&quot;</b> Answer in three or four sentences, then compare.</>}><b>A strong answer:</b> {answer}</Explain>
+    <h3>Likely follow-up questions</h3>
+    <Aloud items={more} />
+    <Keep>{keep}</Keep>
+    {children}
+  </>;
+}
+
 /** Tables as boxes. Between two boxes stands who has one and who has many. */
 export function Drawing({ parts, label }: { parts: ([name: string, ...lines: string[]] | { a: string; b: string })[]; label: string }) {
   return <div className="map" role="img" aria-label={label}>{parts.map((p, i) => Array.isArray(p) ? <div className="box" key={i}><b>{p[0]}</b>{p.slice(1).map((l) => <span key={l}>{l}</span>)}</div>
@@ -125,15 +137,15 @@ export function Halve({ k, pages, page }: { k: string; pages: number; page: numb
   const [r, set] = useState({ from: 1, to: pages, opened: 0, said: "" });
   const mid = Math.floor((r.from + r.to) / 2), found = r.from === r.to;
   const go = (right: boolean) => {
-    if (right !== page > mid) return set({ ...r, said: `Page ${mid} ends with member ${mid}. You want ${page}, so look on the other side.` });
+    if (right !== page > mid) return set({ ...r, said: `Page ${mid} ends with customer ${mid}. You need ${page}, so it's in the other half.` });
     const next = right ? { from: mid + 1, to: r.to } : { from: r.from, to: mid };
     set({ ...next, opened: r.opened + 1, said: "" });
     if (next.from === next.to) done();
   };
   return <div data-halve style={{ display: "grid", gap: 14 }}>
     <div className="halve" aria-hidden="true"><i style={{ marginLeft: `${((r.from - 1) / pages) * 100}%`, width: `${((r.to - r.from + 1) / pages) * 100}%` }} /></div>
-    {found ? <p><b className="fine">Page {page}, after opening {r.opened} of {pages} pages.</b> Reading from the start would have taken {page}.</p>
-      : <><p>You open the middle, page {mid}. It ends with <b>member {mid}</b>. Where is member {page}?</p><div className="row"><button onClick={() => go(false)}>Before this, or here</button><button onClick={() => go(true)}>After this</button></div></>}
-    <p aria-live="polite" className="small">{r.said || `${r.to - r.from + 1} ${found ? "page" : "pages"} left, ${r.opened} opened`}</p>
+    {found ? <p><b className="fine">Page {page}, after reading {r.opened} of {pages} pages.</b> A scan from the start would have read {page}.</p>
+      : <><p>You read the middle, page {mid}. It ends with <b>customer {mid}</b>. Where is customer {page}?</p><div className="row"><button onClick={() => go(false)}>Left half</button><button onClick={() => go(true)}>Right half</button></div></>}
+    <p aria-live="polite" className="small">{r.said || `${r.to - r.from + 1} ${found ? "page" : "pages"} left, ${r.opened} read`}</p>
   </div>;
 }

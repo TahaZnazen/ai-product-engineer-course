@@ -2,26 +2,26 @@
 import { useRef, useState } from "react";
 import { Rows, useMine } from "@/components/story";
 import { payments, type Payment } from "@/content/backend/payments";
-import { classes, gym, reasons, type Booking, type Req, type Res, type Setup } from "@/content/backend/server";
+import { api, products, reasons, type Order, type Req, type Res, type Setup } from "@/content/backend/server";
 
-const nameOf = (id: number) => classes.find((c) => c.id === id)?.name ?? String(id);
-const List = ({ rows, name = "bookings in the gym" }: { rows: Booking[]; name?: string }) => <Rows name={name} head={["id", "member", "class", "price"]} rows={rows.map((b) => [b.id, b.member, nameOf(b.class_id), String(b.price)])} />;
+const nameOf = (id: number) => products.find((p) => p.id === id)?.name ?? String(id);
+const List = ({ rows }: { rows: Order[] }) => <Rows name="orders" head={["id", "user_id", "product", "price"]} rows={rows.map((o) => [o.id, String(o.user_id), nameOf(o.product_id), String(o.price)])} />;
 const Answer = ({ r }: { r: Res }) => <div className="answer"><p className="mono"><b className={r.status < 400 ? "fine" : "bad"}>{r.status} {reasons[r.status]}</b></p>{r.body !== undefined && <pre>{JSON.stringify(r.body, null, 1)}</pre>}</div>;
 
-/** A letter to the server. It can be changed before it is sent, and the server in content/backend/server.ts really answers. */
-export function Send({ k, setup, letters, state, as = "Sara" }: { k: string; setup?: Setup; letters: (Req & { name: string })[]; state?: boolean; as?: string }) {
+/** A request that the reader can edit. The API in content/backend/server.ts really answers. */
+export function Send({ k, setup, letters, state, as = 1 }: { k: string; setup?: Setup; letters: (Req & { name: string })[]; state?: boolean; as?: number }) {
   const { done } = useMine(k);
-  const server = useRef(gym(setup));
+  const server = useRef(api(setup));
   const [i, choose] = useState(0);
   const [path, setPath] = useState(letters[0]!.path);
   const [body, setBody] = useState(letters[0]!.body ?? "");
   const [answer, set] = useState<Res>();
   const [sent, mark] = useState<number[]>([]);
-  const [rows, setRows] = useState(server.current.bookings());
+  const [rows, setRows] = useState(server.current.orders());
   const l = letters[i]!, who = "as" in l ? l.as : as;
   const go = () => {
     set(server.current.send({ ...l, path: path.trim(), as: who, body: l.body === undefined ? undefined : body }));
-    setRows(server.current.bookings());
+    setRows(server.current.orders());
     const all = [...new Set([...sent, i])];
     mark(all);
     if (all.length === letters.length) done();
@@ -30,22 +30,22 @@ export function Send({ k, setup, letters, state, as = "Sara" }: { k: string; set
   return <div className="panel" data-send={k}>
     {letters.length > 1 && <div className="row">{letters.map((x, n) => <button key={x.name} aria-pressed={n === i} onClick={() => open(n)}>{x.name}{sent.includes(n) && " ✓"}</button>)}</div>}
     <div className="letter mono"><div className="first"><b>{l.method}</b><input aria-label="Address" value={path} onChange={(e) => setPath(e.target.value)} spellCheck={false} /></div>
-      <span>{who ? `Cookie: session=...   (this is ${who})` : "(no cookie: nobody is logged in)"}</span>
+      <span>{who ? `Cookie: session=...   (user ${who})` : "(no session cookie)"}</span>
       {l.body !== undefined && <textarea aria-label="Body" rows={Math.max(3, body.split("\n").length)} value={body} onChange={(e) => setBody(e.target.value)} spellCheck={false} />}</div>
-    <div className="row"><button className="go" onClick={go}>Send</button><button onClick={() => { server.current = gym(setup); setRows(server.current.bookings()); open(i); }}>Fresh start</button></div>
+    <div className="row"><button className="go" onClick={go}>Send</button><button onClick={() => { server.current = api(setup); setRows(server.current.orders()); open(i); }}>Reset</button></div>
     <div aria-live="polite" data-answer>{answer && <Answer r={answer} />}</div>
     {state && <List rows={rows} />}
-    {sent.length < letters.length && letters.length > 1 && <p className="small">Send all {letters.length} to go on. You can change the text first.</p>}
+    {sent.length < letters.length && letters.length > 1 && <p className="small">Send all {letters.length} to continue. You can edit the request first.</p>}
   </div>;
 }
 
-/** Press each line of a letter to see what it is for. */
+/** Press each line to see what it is for. */
 export function Tour({ k, lines }: { k: string; lines: [line: string, about: string][] }) {
   const { value, set, done } = useMine(k);
   const [seen, mark] = useState<number[]>([]);
   const press = (i: number) => { const all = [...new Set([...seen, i])]; mark(all); set(i); if (all.length === lines.length) done(); };
   return <div data-tour style={{ display: "grid", gap: 14 }}>
-    <div className="hunt lines" role="group" aria-label="The letter">{lines.map(([l], i) => <div key={l}><button aria-pressed={value === i} onClick={() => press(i)}>{l}{seen.includes(i) && value !== i ? "  ✓" : ""}</button></div>)}</div>
+    <div className="hunt lines" role="group" aria-label="Lines">{lines.map(([l], i) => <div key={l}><button aria-pressed={value === i} onClick={() => press(i)}>{l}{seen.includes(i) && value !== i ? "  ✓" : ""}</button></div>)}</div>
     <p aria-live="polite">{value === undefined ? "Press each line." : lines[value]?.[1]}</p>
   </div>;
 }
@@ -84,21 +84,21 @@ async function slow(password: string, rounds: number) {
 /** Real hashes, made in this browser. */
 export function Hashes({ k }: { k: string }) {
   const { done } = useMine(k);
-  const [word, write] = useState("yoga123");
+  const [word, write] = useState("sunrise9");
   const [rows, set] = useState<string[][]>([]);
   const [salt, setSalt] = useState(false);
   const make = async (salted: boolean) => {
-    const people = ["Sara", "Mia"];
+    const people = ["ana@example.com", "cho@example.com"];
     const random = () => hex(crypto.getRandomValues(new Uint8Array(4)).buffer);
     const out = await Promise.all(people.map(async (p) => { const s = salted ? random() : ""; return [p, ...(salted ? [s] : []), (await sha(s + word)).slice(0, 24) + "..."]; }));
     setSalt(salted); set(out);
     if (salted) done();
   };
   return <div className="panel" data-hashes>
-    <label>Sara and Mia both use this password: <input value={word} onChange={(e) => write(e.target.value)} spellCheck={false} autoComplete="off" /></label>
-    <div className="row"><button className="go" onClick={() => make(false)}>Hash it</button><button onClick={() => make(true)}>Hash it with a salt</button></div>
-    <div aria-live="polite">{rows.length > 0 && <Rows name="members" head={salt ? ["name", "salt", "hash"] : ["name", "hash"]} rows={rows} />}</div>
-    <p className="small">Please don&apos;t type a password you really use. Nothing leaves this page, but it&apos;s a good habit.</p>
+    <label>The password of both users: <input value={word} onChange={(e) => write(e.target.value)} spellCheck={false} autoComplete="off" /></label>
+    <div className="row"><button className="go" onClick={() => make(false)}>Hash without a salt</button><button onClick={() => make(true)}>Hash with a salt</button></div>
+    <div aria-live="polite">{rows.length > 0 && <Rows name="users" head={salt ? ["email", "salt", "hash"] : ["email", "hash"]} rows={rows} />}</div>
+    <p className="small">Computed in your browser, nothing is sent. Still, don&apos;t enter a password you use.</p>
   </div>;
 }
 
@@ -119,20 +119,20 @@ export function Speed({ k }: { k: string }) {
   };
   const show = (n: number) => n.toLocaleString("en", { maximumFractionDigits: n < 10 ? 1 : 0 });
   return <div className="panel" data-speed>
-    <div className="row"><button className="go" disabled={r === "running"} onClick={go}>{r === "running" ? "Guessing" : "Let my browser guess passwords"}</button></div>
-    <div aria-live="polite">{r && r !== "running" && <div className="cols"><div><h3>One round of SHA-256</h3><p className="big">{show(r.fast)}</p><p>guesses in a second</p></div><div><h3>600,000 rounds</h3><p className="big">{show(r.slow)}</p><p>guesses in a second</p></div></div>}</div>
-    <p className="small">Measured just now in your browser. Somebody who does this for a living has much faster machines, for both.</p>
+    <div className="row"><button className="go" disabled={r === "running"} onClick={go}>{r === "running" ? "Measuring" : "Measure guesses per second"}</button></div>
+    <div aria-live="polite">{r && r !== "running" && <div className="cols"><div><h3>SHA-256, one round</h3><p className="big">{show(r.fast)}</p><p>guesses per second</p></div><div><h3>PBKDF2, 600,000 rounds</h3><p className="big">{show(r.slow)}</p><p>guesses per second</p></div></div>}</div>
+    <p className="small">Measured in your browser just now. Attackers use graphics cards, which are far faster.</p>
   </div>;
 }
 
 const work = [
-  { name: "Save the booking", ms: 40, must: true },
-  { name: "Take the payment", ms: 900, must: true },
+  { name: "Insert the order", ms: 40, must: true },
+  { name: "Charge the card", ms: 900, must: true },
   { name: "Send the email", ms: 2100, must: false },
-  { name: "Make the PDF bill", ms: 3400, must: false },
-  { name: "Tell the trainer's calendar", ms: 4600, must: false },
+  { name: "Render the invoice PDF", ms: 3400, must: false },
+  { name: "Sync to the CRM", ms: 4600, must: false },
 ];
-/** Which work has to be finished before Sara gets her answer? */
+/** Which work has to be finished before the response? */
 export function Later({ k }: { k: string }) {
   const { done } = useMine(k);
   const [later, set] = useState<number[]>([]);
@@ -140,23 +140,23 @@ export function Later({ k }: { k: string }) {
   const toggle = (i: number) => { const all = later.includes(i) ? later.filter((x) => x !== i) : [...later, i]; set(all); if ([2, 3, 4].every((x) => all.includes(x)) && ![0, 1].some((x) => all.includes(x))) done(); };
   const wrong = later.filter((i) => work[i]!.must);
   return <div className="panel" data-later>
-    <p><b className="big">{(total / 1000).toLocaleString("en", { maximumFractionDigits: 2 })} s</b> until Sara reads &quot;Booked!&quot;</p>
-    <div className="bars later">{work.map((w, i) => <div key={w.name}><span>{w.name}</span><i style={{ width: `${(w.ms / 4600) * 100}%`, opacity: later.includes(i) ? 0.3 : 1 }} /><button aria-pressed={later.includes(i)} onClick={() => toggle(i)}>{later.includes(i) ? "afterwards" : "she waits"}</button></div>)}</div>
-    <p aria-live="polite">{wrong.length ? (wrong.includes(0) ? "Then you tell her \"Booked!\" and there may be no booking. I'd keep that one in." : "Then the card may be refused after you promised her a place. Some shops accept that risk. Lina doesn't.") : total === 940 ? "Under a second. Everything else can happen while she puts her phone away." : "Press what can happen afterwards."}</p>
-    <p className="small">The times are made up, but you&apos;ll meet ones like these.</p>
+    <p><b className="big">{(total / 1000).toLocaleString("en", { maximumFractionDigits: 2 })} s</b> until the response</p>
+    <div className="bars later">{work.map((w, i) => <div key={w.name}><span>{w.name}</span><i style={{ width: `${(w.ms / 4600) * 100}%`, opacity: later.includes(i) ? 0.3 : 1 }} /><button aria-pressed={later.includes(i)} onClick={() => toggle(i)}>{later.includes(i) ? "in a job" : "in request"}</button></div>)}</div>
+    <p aria-live="polite">{wrong.length ? (wrong.includes(0) ? "Without a stored order, you confirm something that may not exist. Keep this in the request." : "The card may be declined after you confirmed the order. Some companies accept that and send an email. Here, keep it in the request.") : total === 940 ? "Under a second. The other three don't change the result of the request." : "Press the steps that can run after the response."}</p>
+    <p className="small">The durations are invented examples.</p>
   </div>;
 }
 
-/** Ten people a second arrive, and each one holds a place until the payment service answers. */
+/** Little's law: ten requests per second, each one holds a slot until the provider answers. */
 export function Waiting({ k }: { k: string }) {
   const { done } = useMine(k);
   const [s, set] = useState(1);
   const busy = Math.min(50, s * 10);
   const move = (v: number) => { set(v); if (v >= 5) done(); };
   return <div className="panel" data-waiting>
-    <label>The payment service answers after: <output>{s} {s === 1 ? "second" : "seconds"}</output><input id="waiting" type="range" min={1} max={30} value={s} onChange={(e) => move(+e.target.value)} /></label>
-    <div className="slots" role="img" aria-label={`${busy} of 50 places are busy`}>{Array.from({ length: 50 }, (_, i) => <i key={i} className={i < busy ? "on" : ""} />)}</div>
-    <p aria-live="polite"><b>{busy} of 50 places are busy.</b> {busy < 50 ? "Everybody else gets through." : "There's no place left, so the server can't even show the timetable. That page doesn't need payments at all."}</p>
-    <p className="small">10 bookings arrive in a second. The server can handle 50 requests at the same time. 10 × {s} = {s * 10} people waiting.</p>
+    <label>The provider answers after: <output>{s} {s === 1 ? "second" : "seconds"}</output><input id="waiting" type="range" min={1} max={30} value={s} onChange={(e) => move(+e.target.value)} /></label>
+    <div className="slots" role="img" aria-label={`${busy} of 50 slots are in use`}>{Array.from({ length: 50 }, (_, i) => <i key={i} className={i < busy ? "on" : ""} />)}</div>
+    <p aria-live="polite"><b>{busy} of 50 slots are in use.</b> {busy < 50 ? "Other requests are served normally." : "The server is full. Every other request waits or fails, including those that don't need the provider."}</p>
+    <p className="small">10 checkouts arrive per second. The server handles at most 50 requests at the same time. 10 × {s} = {s * 10} slots needed.</p>
   </div>;
 }
