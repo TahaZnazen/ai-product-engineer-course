@@ -178,6 +178,10 @@ const trackSections = {
   be4: () => Promise.all(performance.map((id) => story(id, 1))),
   be5: () => Promise.all(operations.map((id) => story(id, 0))),
   be6: () => Promise.all(operations.map((id) => story(id, 1))),
+  be7: () => Promise.all(integration.map((id) => story(id, 0))),
+  be8: () => Promise.all(integration.map((id) => story(id, 1))),
+  be9: () => Promise.all(architecture.map((id) => story(id, 0))),
+  be10: () => Promise.all(architecture.map((id) => story(id, 1))),
   db2: () => lesson("db-pages"),
   db3: () => lesson("db-slow"),
   async db4() {
@@ -255,6 +259,8 @@ const stories = ["db-gym", "db-leave", "db-twice", "db-totals", "db-strict", "db
 const backend = ["be-wire", "be-address", "be-trust", "be-login", "be-mine", "be-twice", "be-wait", "be-down"];
 const performance = ["be-latency", "be-loop", "be-limits", "be-races", "be-pools", "be-caching", "be-ratelimit", "be-scaling"];
 const operations = ["be-config", "be-tests", "be-pipeline", "be-deploy", "be-observe", "be-incident"];
+const integration = ["be-webhooks", "be-uploads", "be-realtime", "be-stream", "be-events"];
+const architecture = ["be-styles", "be-structure", "be-case-pay", "be-case-notify", "be-case-docs"];
 async function story(id, i) {
   const p = await open({ viewport: i ? { width: 375, height: 740 } : { width: 1000, height: 800 }, colorScheme: i ? "dark" : "light" });
   await p.goto(`${base}#${id}`);
@@ -292,6 +298,7 @@ async function story(id, i) {
     for (const x of await p.$$(".screen [data-logs]")) { for (const b of await x.$$(".row button")) await b.click(); await (await x.$("input")).fill("r-42"); await wide("the logs"); }
     for (const x of await p.$$(".screen [data-slide] input")) await x.fill(await x.getAttribute("max"));
     if (await p.locator(".screen [data-waiting]").count()) await p.fill("#waiting", "30");
+    for (const x of await p.$$(".screen [data-design]")) await designer(p, x);
     for (const x of await p.$$(".screen [data-reveal] button")) await x.click();
     if (!i) for (const el of await p.$$(".screen [data-sql]")) await sql(p, el);
     if (!i) for (const el of await p.$$(".screen [data-lab]")) await lab(p, el);
@@ -459,7 +466,7 @@ async function phone(colorScheme) {
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {
