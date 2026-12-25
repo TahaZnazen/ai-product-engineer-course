@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4`, `key` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -81,6 +81,16 @@ Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `d
 ## The track "System design"
 
 `content/system/`: `blocks.tsx` (method and building blocks), `cases.tsx` (complete cases, always task, numbers, decisions, failures, interview), `designs.ts` (their decisions). Ids start with `sd-`. `sys.ts` has the experiments, `components/sys.tsx` shows them, and `tests/sys.test.ts` checks the numbers and the calculations in the text.
+
+## Real models
+
+`#key` is the page where the reader enters a key for Claude or Gemini. `lib/ai.ts` does the calls, `components/key.tsx` has the page and the widget `AskModel` for any part.
+
+- The key goes from the browser directly to its provider. It is kept until the tab closes, or in `localStorage` under `course-keys` if the reader ticks that. Never put it into the progress, a log, a URL or an error message.
+- A part must work without a key. A real model is always an extra.
+- The list of models comes from the provider, so don't type model names into parts. Show answers as text, never as HTML.
+- Tests use a stand-in for the network (`tests/ai.test.ts` and the mode `key`). Never add a real key.
+- A host with a security policy must allow `connect-src` for both addresses. The preview blocks them, and the page says so.
 
 ## Things that will surprise you
 

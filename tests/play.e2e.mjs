@@ -207,6 +207,58 @@ async function unfinished() {
 
 /** The other sections of the track: played like a lesson, then their widgets. */
 const trackSections = {
+  /** The page for the API key. The two providers are replaced by a stand-in, so this needs no key and no network. */
+  async key() {
+    for (const [i, colorScheme] of ["light", "dark"].entries()) {
+      const p = await open({ viewport: i ? { width: 375, height: 740 } : { width: 1000, height: 800 }, colorScheme });
+      const seen = [], cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+      let up = true;
+      const answer = (route) => {
+        const q = route.request(), json = (body) => route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(body) });
+        if (!up) return route.abort();
+        if (q.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+        seen.push(q.headers()["authorization"]?.replace("Bearer ", "") ?? q.headers()["x-goog-api-key"]);
+        if (q.url().includes("anthropic")) return json(q.method() === "GET" ? { data: [{ id: "claude-a" }, { id: "claude-opus-5-6" }], has_more: false } : { model: q.postDataJSON().model, content: [{ type: "text", text: "A <b>token</b> is a piece." }], stop_reason: "end_turn", usage: { input_tokens: 12, output_tokens: 9 } });
+        return json(q.method() === "GET" ? { models: [{ name: "models/gemini-9.9-flash", supportedGenerationMethods: ["generateContent"] }] } : { candidates: [{ content: { parts: [{ text: "Gemini says hello." }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 8, candidatesTokenCount: 4 } });
+      };
+      await p.route(/api\.anthropic\.com|generativelanguage\.googleapis\.com/, answer);
+      const stored = () => p.evaluate(() => [localStorage.getItem("course-keys"), sessionStorage.getItem("course-keys"), localStorage.getItem("course-v1")].map((x) => (x ?? "").includes("fake-key")));
+      const want = (what, got, x) => { if (JSON.stringify(got) !== JSON.stringify(x)) errors.push(`key, ${what}: ${JSON.stringify(got)}, expected ${JSON.stringify(x)}`); };
+      await p.goto(base);
+      await p.click("text=Add a key");
+      await p.waitForSelector("[data-key=claude]");
+      up = false;
+      await p.fill("[data-key=claude] input[type=password]", "fake-key-claude-1234");
+      await p.click("[data-key=claude] .go");
+      await p.waitForSelector("text=This page can't reach api.anthropic.com", { timeout: 15000 });
+      want("a key that failed is not kept", await stored(), [false, false, false]);
+      up = true;
+      await p.click("[data-key=claude] .go");
+      await p.waitForSelector("[data-key=claude] >> text=Connected.");
+      want("the suggested model", await p.inputValue("[data-key=claude] select"), "claude-opus-5-6");
+      want("kept only in the tab", await stored(), [false, true, false]);
+      await p.fill("[data-key=gemini] input[type=password]", "fake-key-gemini-5678");
+      await p.check("[data-key=gemini] input[type=checkbox]");
+      await p.click("[data-key=gemini] .go");
+      await p.waitForSelector("[data-key=gemini] >> text=Connected.");
+      want("one in the browser, one in the tab, none in the progress", await stored(), [true, true, false]);
+      await p.click("text=Ask Claude");
+      await p.waitForSelector("[data-answer=claude]");
+      await p.click("text=Ask Gemini");
+      await p.waitForSelector("[data-answer=gemini]");
+      want("the answer is shown as text", await p.innerText("[data-answer=claude] pre"), "A <b>token</b> is a piece.");
+      want("each key goes to its own provider", [...new Set(seen)], ["fake-key-claude-1234", "fake-key-gemini-5678"]);
+      if (await p.getByText("fake-key").count()) errors.push("key: the page shows a key");
+      if (await tooWide(p) > 0) errors.push("the key page is too wide");
+      if (shots) await p.screenshot({ path: `${shots}/key-${i}.png`, fullPage: true });
+      await p.reload();
+      await p.waitForSelector("[data-key=claude] >> text=Connected.");
+      await p.click("[data-key=claude] button");
+      await p.click("[data-key=gemini] button");
+      want("removed", await stored(), [false, false, false]);
+      console.log("key page:", colorScheme, "checked");
+    }
+  },
   db1: () => lesson("db-why"),
   stories1: () => Promise.all(stories.slice(0, 4).map((id) => story(id, 0))),
   stories2: () => Promise.all(stories.slice(4).map((id) => story(id, 0))),

@@ -11,6 +11,7 @@ import { lesson2 } from "@/content/lesson2";
 import { lesson3 } from "@/content/lesson3";
 import { system } from "@/content/system/course";
 import { AllOpen, missing, useAllOpen } from "@/components/open";
+import { KeyPage, useKeys } from "@/components/key";
 import { ThemeButton, useMode } from "@/components/theme";
 import { save, useProgress } from "@/lib/progress";
 import type { Part, Track } from "@/content/types";
@@ -80,6 +81,10 @@ export function Course() {
     top.current?.focus({ preventScroll: true });
   }, [hash, step]);
 
+  if (hash === "key") return <>
+    <header><div className="bar"><a href="#">Home</a><span>Your API key</span><ThemeButton /></div></header>
+    <main><h1 ref={top} tabIndex={-1}>Your API key</h1><KeyPage /></main>
+  </>;
   if (course) return <CoursePage course={course} top={top} />;
   if (!step) return <Home top={top} />;
   const { section, course: c, prev, next } = step;
@@ -133,6 +138,7 @@ function Home({ top }: Top) {
   // The course you opened last. When it is finished: another one you started, then any that is left.
   const go = list.find((x) => x.c === recent && x.now) ?? list.find((x) => x.started && x.now) ?? list.find((x) => x.now);
   const started = list.some((x) => x.started) || did > 0;
+  const connected = Object.keys(useKeys()).length > 0;
   return <>
     <header><div className="bar"><span>AI product engineer course</span><ThemeButton /></div></header>
     <main>
@@ -151,7 +157,10 @@ function Home({ top }: Top) {
             <div className="row"><a className="button" href={`#${(now ?? first).id}`} aria-label={`${now ? (started ? "Continue" : "Start") : "Read again"}: ${c.name}`}>{now ? (started ? "Continue" : "Start") : "Read again"}</a><a className="button" href={`#${c.page}`} aria-label={`All parts: ${c.name}`}>All parts</a></div>
           </li>))}
       </ul>
-      <p className="small">A part counts as done when you press the button at its end, after the last step, or after every question is answered and every exercise passes. Your progress stays in this browser. Nothing is sent anywhere. Colours: <a href="https://stephango.com/flexoki">Flexoki</a> by Steph Ango.</p>
+      <h2>Real models</h2>
+      <p>With your own key for Claude or Gemini, you can ask a real model from this page. You don't need one for the course.</p>
+      <div className="row"><a className="button" href="#key">{connected ? "Change your key" : "Add a key"}</a>{connected && <span className="fine">Connected</span>}</div>
+      <p className="small">A part counts as done when you press the button at its end, after the last step, or after every question is answered and every exercise passes. Your progress stays in this browser. Nothing is sent anywhere, unless you add a key and ask a model. Colours: <a href="https://stephango.com/flexoki">Flexoki</a> by Steph Ango.</p>
     </main>
   </>;
 }
