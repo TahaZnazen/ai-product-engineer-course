@@ -1,5 +1,33 @@
 /** Every code sample shown in the lessons. scripts/check-snippets.ts type-checks the .ts ones against the real packages. */
 export const snippets = {
+  "hybrid.sql": `
+create extension if not exists vector;
+create table passages (
+  id bigint generated always as identity primary key,
+  team_id int not null,                       -- who may read it
+  contract text not null, clause text not null, body text not null,
+  words tsvector generated always as (to_tsvector('english', body)) stored,
+  embedding vector(128) not null              -- as many numbers as your model gives
+);
+create index on passages using gin (words);
+create index on passages using hnsw (embedding vector_cosine_ops);
+
+-- The query. $1 question, $2 its embedding, $3 teams of the user, $4 contract number or null
+with allowed as (
+  select * from passages where team_id = any($3::int[]) and ($4::text is null or contract = $4)
+), terms as (                                 -- one matching word is enough
+  select replace(plainto_tsquery('english', $1)::text, '&', '|')::tsquery as q
+), by_words as (
+  select id, row_number() over (order by ts_rank(words, q) desc, id) as place
+  from allowed, terms where words @@ q order by place limit 30
+), by_meaning as (
+  select id, row_number() over (order by embedding <=> $2::vector, id) as place
+  from allowed order by place limit 30
+)
+select p.contract, p.clause, p.body, sum(1.0 / (60 + r.place)) as score
+from (select * from by_words union all select * from by_meaning) r join passages p using (id)
+group by p.id order by score desc, p.id limit 5;
+`,
   "first-call.ts": `
 import Anthropic from "@anthropic-ai/sdk";
 

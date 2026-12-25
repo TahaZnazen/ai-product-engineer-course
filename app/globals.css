@@ -72,6 +72,7 @@ h1:focus{outline:none}.plain{list-style:none;padding:0}
 .lines{background:var(--glass);border-radius:12px;padding:10px;max-width:620px}.lines button{white-space:pre-wrap;min-height:36px;padding:5px 10px}.lines button[aria-pressed=true],.lines button:hover:not(:disabled){background:var(--bg)}
 .letter{background:var(--glass);border-radius:12px;padding:12px 14px;display:grid;gap:8px;overflow-wrap:anywhere}.letter .first{display:flex;gap:10px;align-items:center}.letter .first b{flex:none}.letter input,.letter textarea{font:14px/1.5 var(--mono),monospace;margin:0}.letter textarea{resize:vertical}.letter span{white-space:pre-wrap;color:var(--soft)}
 @media (max-width:600px){.gymtable td,.gymtable th{white-space:normal}}
+.hit{border-left:4px solid var(--rule);padding-left:14px;display:grid;gap:4px}.hit[data-hit=right]{border-color:var(--ok)}
 [data-bench] .grid td,[data-bench] .grid th{white-space:normal}
 .log{background:var(--glass);border-radius:12px;padding:10px 14px;max-height:380px;overflow:auto;font:13.5px/1.6 var(--mono),monospace}.log p{max-width:none;overflow-wrap:anywhere;padding:3px 0}.log p+p{border-top:1px solid var(--rule)}.log span{color:var(--soft)}.log button{font:inherit;min-height:28px;padding:1px 8px;border-width:1px;border-radius:6px}
 .answer{display:grid;gap:8px}.answer .mono{font-size:17px}.bars.later div{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto}.bars.later button{min-height:40px;padding:7px 12px;font-size:14.5px;width:112px;text-align:center}

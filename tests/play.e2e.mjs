@@ -47,13 +47,14 @@ async function leave(p, id) {
   return !!(await progress(p)).done?.[id];
 }
 
-async function lesson(first) {
+async function lesson(first, only = () => true) {
   const p = await open();
   await p.goto(`${base}#${first}`);
   await p.waitForSelector("#part");
   const ids = await partIds(p);
   let questions = 0, sorts = 0;
-  for (const id of ids) {
+  for (const id of ids.filter(only)) {
+    if (!ids.every(only)) await p.goto(`${base}#${id}`);
     await arrived(p, id);
     if (await tooWide(p) > 0) errors.push(`${id} is too wide`);
     for (const q of await p.$$("[data-q]")) {
@@ -321,6 +322,9 @@ const trackSections = {
     await p.click("[data-press] .go");
     is("key id", (await p.innerText("[data-press] ul")).split("\n")[0], "Ben: note for Ben");
   },
+  l6: () => Promise.all([...lesson6.slice(0, 4).map((id) => story(id, 0)), lesson("l6-why", (id) => /quiz|project/.test(id))]),
+  l6b: () => Promise.all(lesson6.slice(4).map((id) => story(id, 0))),
+  l6p: () => Promise.all(lesson6.map((id) => story(id, 1))),
   db2: () => lesson("db-pages"),
   db3: () => lesson("db-slow"),
   async db4() {
@@ -403,6 +407,7 @@ const architecture = ["be-styles", "be-structure", "be-case-pay", "be-case-notif
 const systemBlocks = ["sd-method", "sd-estimate", "sd-available", "sd-replicate", "sd-shard", "sd-ids", "sd-edge"];
 const systemCases = ["sd-short", "sd-feed", "sd-drive", "sd-gateway", "sd-runner"];
 const frontend = ["fe-paint", "fe-js", "fe-events", "fe-css", "fe-render", "fe-state", "fe-fetch", "fe-where", "fe-vitals", "fe-access", "fe-security", "fe-search", "fe-chat"];
+const lesson6 = ["l6-why", "l6-skip", "l6-chunk", "l6-words", "l6-hybrid", "l6-rerank", "l6-measure", "l6-job"];
 async function story(id, i) {
   const p = await open({ viewport: i ? { width: 375, height: 740 } : { width: 1000, height: 800 }, colorScheme: i ? "dark" : "light" });
   await p.goto(`${base}#${id}`);
@@ -418,7 +423,7 @@ async function story(id, i) {
   const firsts = [];
   for (let n = 0; n < count; n++) {
     const next = p.locator("[data-next]");
-    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed], .screen [data-bench], .screen [data-slide], .screen [data-logs], .screen [data-press]").count();
+    const waits = await p.locator(".screen [data-guess], .screen [data-buckets], .screen [data-hunt], .screen [data-both], .screen [data-halve], .screen [data-tour], .screen [data-later], .screen [data-waiting], .screen [data-tunnel], .screen [data-hashes], .screen [data-speed], .screen [data-bench], .screen [data-slide], .screen [data-logs], .screen [data-press], .screen [data-search]").count();
     if (n < count - 1 && waits && await next.isEnabled()) errors.push(`${id}, screen ${n + 1}: goes on without a try`);
     const wide = async (what) => { if (await tooWide(p) > 0) errors.push(`${id}, screen ${n + 1}: too wide after ${what}`); };
     await wide("opening");
@@ -453,6 +458,7 @@ async function story(id, i) {
     if (await p.locator(".screen [data-speed]").count()) { await p.click("[data-speed] button"); await p.waitForSelector("[data-speed] .big", { timeout: 30000 }); }
     if (await p.locator(".screen [data-later]").count()) for (const k of [2, 3, 4]) await p.locator("[data-later] .bars button").nth(k).click();
     for (const x of await p.$$(".screen [data-bench]")) for (const b of await x.$$("button")) { await b.click(); await p.waitForFunction(() => document.querySelector("[data-bench]").dataset.busy === "false" && document.querySelector("[data-bench] td"), null, { timeout: 30000 }); }
+    for (const x of await p.$$(".screen [data-search]")) for (const b of await x.$$("button")) { await b.click(); await p.waitForFunction(() => document.querySelector("[data-search]").dataset.busy === "false", null, { timeout: 30000 }); await wide("a search"); }
     for (const x of await p.$$(".screen [data-press]")) for (const b of await x.$$("button:not([disabled])")) { await b.click(); await wide("a press"); }
     for (const x of await p.$$(".screen [data-logs]")) { for (const b of await x.$$(".row button")) await b.click(); await (await x.$("input")).fill("r-42"); await wide("the logs"); }
     for (const x of await p.$$(".screen [data-slide] input")) await x.fill(await x.getAttribute("max"));
@@ -638,7 +644,7 @@ async function phone(colorScheme) {
     await p.waitForSelector(".section");
     if (await tooWide(p) > 0) errors.push(`${page} is too wide on a phone`);
   }
-  for (const first of ["l1-why", "l2-why", "l3-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "sd-method", "sd-short", "fe-paint", "fe-render", "fe-vitals", "fe-search"]) {
+  for (const first of ["l1-why", "l2-why", "l3-why", "l6-why", "wa-start", "wa-task", "wa-where", "wa-harness", "wa-ivstart", "db-why", "db-gym", "db-pages", "db-slow", "db-ask", "be-wire", "be-latency", "be-config", "be-webhooks", "be-styles", "sd-method", "sd-short", "fe-paint", "fe-render", "fe-vitals", "fe-search"]) {
     await p.goto(`${base}#${first}`);
     await p.waitForSelector("#part");
     for (const id of await partIds(p)) {

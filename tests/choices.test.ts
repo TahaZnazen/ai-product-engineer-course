@@ -8,6 +8,7 @@ import { backend } from "@/content/backend/course";
 import { databases } from "@/content/db/course";
 import { designs } from "@/content/db/designs";
 import { frontend } from "@/content/front/course";
+import { lesson6 } from "@/content/lesson6";
 import { system } from "@/content/system/course";
 
 /** Nobody should find the right answer by its length or its place. With three choices, chance is about a third. */
@@ -29,7 +30,7 @@ function guesses() {
     walk(props.children as ReactNode, at);
   };
   const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
-  for (const c of [databases, backend, frontend, system]) for (const s of c.sections) for (const p of s.parts) walk(p.body, p.id);
+  for (const p of [...[databases, backend, frontend, system].flatMap((c) => c.sections.flatMap((s) => s.parts)), ...lesson6.parts]) walk(p.body, p.id);
   quiet.mockRestore();
   return found;
 }
