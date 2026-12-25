@@ -3,6 +3,7 @@ import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import { sections } from "@/content/agents";
 import { backend } from "@/content/backend/course";
 import { databases } from "@/content/db/course";
+import { frontend } from "@/content/front/course";
 import { sqlLabs } from "@/content/db/labs";
 import { labs } from "@/content/labs";
 import { lesson1 } from "@/content/lesson1";
@@ -29,12 +30,12 @@ const courses: Track[] = [
   { name: "Working with agents", short: "Agents", page: "agents", about: "How to use Claude, Claude Code and other agents well in daily work. Start here at any time.", last: "lastAgents", ids: "wa-", sections },
   databases,
   backend,
+  frontend,
   system,
 ];
 const steps = courses.flatMap((c) => { const all = c.sections.flatMap((s) => s.parts.map((p) => ({ ...p, section: s, course: c }))); return all.map((p, i) => ({ ...p, prev: all[i - 1], next: all[i + 1] })); });
 const exercises = Object.keys({ ...labs, ...sqlLabs });
 const owner = (exercise: string) => courses.find((c) => c.ids && exercise.startsWith(c.ids)) ?? courses[0]!;
-const planned = ["Frontend: browser, rendering, state, performance"];
 
 const onHash = (f: () => void) => { addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); };
 const useHash = () => useSyncExternalStore(onHash, () => location.hash.slice(1), () => "");
@@ -141,7 +142,6 @@ function Home({ top }: Top) {
             <div className="row"><a className="button" href={`#${(now ?? first).id}`} aria-label={`${now ? (started ? "Continue" : "Start") : "Read again"}: ${c.name}`}>{now ? (started ? "Continue" : "Start") : "Read again"}</a><a className="button" href={`#${c.page}`} aria-label={`All parts: ${c.name}`}>All parts</a></div>
           </li>))}
       </ul>
-      <details><summary>More courses, not written yet</summary><ul className="plain">{planned.map((t) => <li key={t}>{t}</li>)}</ul></details>
       <p className="small">A part counts as done when you press the button at its end. Your progress stays in this browser. Nothing is sent anywhere. Colours: <a href="https://stephango.com/flexoki">Flexoki</a> by Steph Ango.</p>
     </main>
   </>;

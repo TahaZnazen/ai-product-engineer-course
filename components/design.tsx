@@ -11,7 +11,7 @@ const num = (n: number) => n.toLocaleString("en", { maximumFractionDigits: n < 1
 /** Choose first, then see what each choice causes. A choice can be changed at any time. */
 export function Designer({ id }: { id: string }) {
   const { picks } = useProgress();
-  const { decisions, sketch, tables, why, grows } = designs[id]!;
+  const { decisions, sketch, tables, state, why, grows } = designs[id]!;
   const mine = decisions.map((d, i) => d.o[picks[`dbd.${id}.${i}`] ?? -1]);
   const count = (g: Grade) => mine.filter((c) => c?.[1] === g).length;
   const open = mine.filter((c) => !c).length;
@@ -33,9 +33,9 @@ export function Designer({ id }: { id: string }) {
       <p>{why}</p>
       <h3>Who talks to whom</h3>
       <ul>{sketch.map((x) => <li key={x}>{x}</li>)}</ul>
-      <Code file="The important tables">{tables}</Code>
+      <Code file={state ? "The state" : "The important tables"}>{state ?? tables}</Code>
       <p><b>And with ten times more?</b> {grows}</p>
-    </> : <p className="small">When you have decided everything, one good design appears here, with its tables.</p>}
+    </> : <p className="small">When you have decided everything, one good design appears here.</p>}
   </>;
 }
 

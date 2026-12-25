@@ -18,7 +18,7 @@ Before you write or change lesson text, a quiz or an exercise, read `docs/writin
 - One exercise only: `npx vitest run -t "gate"`
 - Play the app like a learner (needs Playwright):
   1. `npm run build && node scripts/relative.ts`
-  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4` and `misc`. They can run at the same time.
+  2. `node tests/play.e2e.mjs out 1`, and the same with `2`, `3`, `agents`, `claude`, `senior`, `interview`, `db1`, `db2`, `db3`, `db4`, `stories1`, `stories2`, `stories3`, `be1`, `be2`, `be3`, `be4`, `be5`, `be6`, `be7`, `be8`, `be9`, `be10`, `sd1`, `sd2`, `sd3`, `sd4`, `fe1`, `fe2`, `fe3`, `fe4` and `misc`. They can run at the same time.
 - `scripts/relative.ts` changes `out/` and works once per build. It is for previews in a subfolder. A normal host such as Vercel does not need it.
 
 ## Adding a lesson
@@ -32,7 +32,7 @@ Nothing finds a new lesson by itself. Change all of these:
 
 ## The front page
 
-`components/course.tsx`: progress first, then one row for each course in `courses`. Every course has its own page (`#lessons`, `#agents`, `#databases`, `#backend`, `#system`) with all its parts. Counts of parts and exercises are calculated, never typed.
+`components/course.tsx`: progress first, then one row for each course in `courses`. Every course has its own page (`#lessons`, `#agents`, `#databases`, `#backend`, `#frontend`, `#system`) with all its parts. Counts of parts and exercises are calculated, never typed.
 
 - A new course: a `Track` object, a `last…` field in `lib/progress.ts` and `content/types.ts`, an entry in `courses`, and its page in `front()` and `phone()` in `tests/play.e2e.mjs`.
 - `recent` in the progress is the last open part of any course. Lesson 4 is one entry, and its 11 parts are counted from its own storage (`lesson4`).
@@ -56,7 +56,7 @@ Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `d
 - `tables.tsx` has parts in steps, the form for all new parts: see "Parts in steps" in `docs/writing-lessons.md`. `components/story.tsx` has the building blocks: `Story` (the steps), `Guess`, `Buckets`, `Hunt`, `Both`, `Reveal`, `Interview`. The other sections are older and have long pages.
 - The section "Choose and design" is about decisions, not queries. `designs.ts`: the four systems, with exactly one choice that works for each decision, and tables that the tests create. `components/design.tsx`: its widgets.
 - A host needs `wasm-unsafe-eval` in its security policy, if it has one.
-- Courses are listed in `courses` in `components/course.tsx`. The next ones are named in `planned` there.
+- Courses are listed in `courses` in `components/course.tsx`.
 
 ## The track "Backend"
 
@@ -64,6 +64,10 @@ Five sections in `content/db/`: `basics.tsx`, `inside.tsx`, `production.tsx`, `d
 
 - `server.ts` is a small orders API. It runs in the page: the widget `Send` in `components/backend.tsx` sends it requests that the reader can edit. Its mistakes and repairs are switches (`Setup`). If a part says what the API does, `tests/backend.test.ts` has to check it.
 - `perf.ts` has the experiments of the second section. They really run in the page (`components/perf.tsx`), and `tests/perf.test.ts` checks the numbers in the text. `ops.ts`, `components/ops.tsx` and `tests/ops.test.ts` do the same for the third, `link.ts`, `components/link.tsx` and `tests/link.test.ts` for the fourth. A new experiment needs only `Bench` from `components/perf.tsx`.
+
+## The track "Frontend"
+
+`content/front/`: `browser.tsx`, `react.tsx`, `quality.tsx` (quality and the two interface cases), `designs.ts`. Ids start with `fe-`. The experiments run in the page with real elements and real React (`components/fe.tsx`). What they show is checked in the mode `fe4` of the playthrough, the rest in `tests/fe.test.ts`.
 
 ## The track "System design"
 
